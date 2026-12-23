@@ -111,4 +111,6 @@ calterm event delete ID
 
 ---
 
+calterm has no server: your calendar data stays between your computer and Google or Microsoft. See [PRIVACY.md](PRIVACY.md).
+
 Want to work on calterm itself? See [DEVELOPMENT.md](DEVELOPMENT.md).
