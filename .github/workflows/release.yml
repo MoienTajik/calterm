@@ -3,53 +3,157 @@ name: Release
 on:
   push:
     tags: ["v*"]
+  pull_request: # the same builds and checks, without publishing
 
 permissions:
-  contents: write # to create the release
+  contents: read
+
+env:
+  TAG: ${{ github.ref_type == 'tag' && github.ref_name || '' }}
+
+defaults:
+  run:
+    shell: bash
 
 jobs:
-  release:
-    runs-on: macos-latest # Apple silicon; also cross-compiles for Intel
+  build:
+    strategy:
+      matrix:
+        include:
+          - { name: osx-arm64, os: macos-latest }
+          - { name: osx-x64, os: macos-latest } # cross-compiled, so it isn't run here
+          - { name: linux-x64, os: ubuntu-latest }
+          - { name: linux-arm64, os: ubuntu-24.04-arm }
+          - { name: win-x64, os: windows-latest }
+          - { name: win-arm64, os: windows-11-arm }
+    runs-on: ${{ matrix.os }}
     timeout-minutes: 30
+    env:
+      NAME: ${{ matrix.name }}
+      CALTERM_GOOGLE_CLIENT_ID: ${{ secrets.CALTERM_GOOGLE_CLIENT_ID }}
+      CALTERM_GOOGLE_CLIENT_SECRET: ${{ secrets.CALTERM_GOOGLE_CLIENT_SECRET }}
+      CALTERM_OUTLOOK_CLIENT_ID: ${{ secrets.CALTERM_OUTLOOK_CLIENT_ID }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           fetch-depth: 0
           persist-credentials: false
 
-      - name: Check that the tag is on main
-        run: git merge-base --is-ancestor "$GITHUB_SHA" origin/main || { echo "::error::$GITHUB_REF_NAME is not on main"; exit 1; }
+      - name: Check the tag and the secrets
+        if: env.TAG != ''
+        run: |
+          git merge-base --is-ancestor "$GITHUB_SHA" origin/main || { echo "::error::$TAG is not on main"; exit 1; }
+          : "${CALTERM_GOOGLE_CLIENT_ID:?secret is not set}" "${CALTERM_GOOGLE_CLIENT_SECRET:?secret is not set}" "${CALTERM_OUTLOOK_CLIENT_ID:?secret is not set}"
 
       - uses: actions/setup-dotnet@0f4a354dd5547a28c70b7853dbd95d5b67886e73 # v6.1.0
+        if: runner.os != 'Linux'
         with:
           dotnet-version: 11.0.x
 
       - name: Build
-        env:
-          CALTERM_GOOGLE_CLIENT_ID: ${{ secrets.CALTERM_GOOGLE_CLIENT_ID }}
-          CALTERM_GOOGLE_CLIENT_SECRET: ${{ secrets.CALTERM_GOOGLE_CLIENT_SECRET }}
-          CALTERM_OUTLOOK_CLIENT_ID: ${{ secrets.CALTERM_OUTLOOK_CLIENT_ID }}
+        if: runner.os != 'Linux'
         run: |
-          : "${CALTERM_GOOGLE_CLIENT_ID:?secret is not set}" "${CALTERM_GOOGLE_CLIENT_SECRET:?secret is not set}" "${CALTERM_OUTLOOK_CLIENT_ID:?secret is not set}"
+          version=${TAG#v}
+          dotnet publish -c Release -r "$NAME" -p:Version="${version:-0.0.0-test}" -o dist
+
+      - name: Build (Linux)
+        if: runner.os == 'Linux'
+        run: |
+          version=${TAG#v}
+          docker run --rm -v "$PWD:/src" -w /src -e CALTERM_GOOGLE_CLIENT_ID -e CALTERM_GOOGLE_CLIENT_SECRET -e CALTERM_OUTLOOK_CLIENT_ID \
+            mcr.microsoft.com/dotnet/sdk:11.0-alpine-aot sh build-linux.sh "$NAME" "${version:-0.0.0-test}"
+
+      - name: Pack
+        run: |
           mkdir out
-          for rid in osx-arm64 osx-x64; do
-            dotnet publish -c Release -r "$rid" -p:Version="${GITHUB_REF_NAME#v}" -o "dist/$rid"
-            tar -czf "out/calterm-$GITHUB_REF_NAME-$rid.tar.gz" -C "dist/$rid" calterm
-          done
+          case $NAME in
+            win-*) 7z a "out/calterm-$NAME.zip" ./dist/calterm.exe ;;
+            osx-*) lipo dist/calterm -verify_arch "$([ "$NAME" = osx-x64 ] && echo x86_64 || echo arm64)"; tar -czf "out/calterm-$NAME.tar.gz" -C dist calterm ;;
+            *) tar -czf "out/calterm-$NAME.tar.gz" -C dist calterm ;;
+          esac
 
-      - name: Check the build
-        run: |
-          test "$(dist/osx-arm64/calterm --version)" = "calterm ${GITHUB_REF_NAME#v}"
-          test "$(dist/osx-arm64/calterm --selftest | tail -1)" = "selftest ok, built-in Google client, built-in Outlook client"
-          lipo dist/osx-x64/calterm -verify_arch x86_64
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: build-${{ matrix.name }}
+          path: out/
+          if-no-files-found: error
 
+  checksums:
+    needs: build
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with: { pattern: build-*, merge-multiple: true, path: out }
       - name: Checksums
         working-directory: out
-        run: shasum -a 256 calterm-*.tar.gz | tee SHA256SUMS
+        run: |
+          sha256sum calterm-* | tee SHA256SUMS
+          test "$(wc -l < SHA256SUMS)" = 6
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with: { name: release, path: out/ }
 
+  install: # what people get, installed the way they do it
+    needs: checksums
+    strategy:
+      matrix:
+        os: [macos-latest, ubuntu-latest, ubuntu-24.04-arm, windows-latest, windows-11-arm]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 10
+    env:
+      CALTERM_DOWNLOAD: http://127.0.0.1:8765
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with: { persist-credentials: false }
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with: { name: release, path: out }
+
+      - name: Install on macOS or Linux
+        if: runner.os != 'Windows'
+        run: |
+          python3 -m http.server 8765 --bind 127.0.0.1 --directory out & sleep 3
+          sh docs/install.sh
+          sh docs/install.sh # again, as an update
+          echo "CALTERM=$HOME/.local/bin/calterm" >> "$GITHUB_ENV"
+
+      - name: Install on Windows
+        if: runner.os == 'Windows'
+        shell: powershell
+        run: |
+          $ErrorActionPreference = 'Stop'
+          tzutil /s "W. Europe Standard Time" # a zone that has to be translated
+          $server = Start-Process python -ArgumentList '-m http.server 8765 --bind 127.0.0.1 --directory out' -PassThru -NoNewWindow
+          Start-Sleep 5
+          Get-Content -Raw docs/install.ps1 | Invoke-Expression
+          Get-Content -Raw docs/install.ps1 | Invoke-Expression # again, as an update
+          Stop-Process $server
+          if ((Get-ItemProperty HKCU:\Environment).Path -notlike '*Programs\calterm*') { throw 'not on PATH' }
+          "CALTERM=$env:LOCALAPPDATA\Programs\calterm\calterm.exe" | Out-File $env:GITHUB_ENV -Append -Encoding utf8
+
+      - name: Check it
+        run: |
+          "$CALTERM" --demo event list
+          "$CALTERM" --selftest
+          result=$("$CALTERM" --selftest | tail -1 | tr -d '\r')
+          version=$("$CALTERM" --version | tr -d '\r')
+          if [ -n "$TAG" ]; then
+            test "$result" = "selftest ok, built-in Google client, built-in Outlook client"
+            test "$version" = "calterm ${TAG#v}"
+          fi
+
+  publish:
+    if: github.ref_type == 'tag'
+    needs: install
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: write # to create the release
+    steps:
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with: { name: release, path: out }
       - name: Publish
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          [[ "$GITHUB_REF_NAME" == *-* ]] && prerelease=true || prerelease=false
-          gh release create "$GITHUB_REF_NAME" out/* --repo "$GITHUB_REPOSITORY" --verify-tag --generate-notes --prerelease="$prerelease"
+          [[ "$TAG" == *-* ]] && prerelease=true || prerelease=false
+          gh release create "$TAG" out/* --repo "$GITHUB_REPOSITORY" --verify-tag --generate-notes --prerelease="$prerelease"

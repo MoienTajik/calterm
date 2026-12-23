@@ -13,6 +13,17 @@
     <StripSymbols>true</StripSymbols>
   </PropertyGroup>
 
+  <!-- Linux: nothing is loaded from the system, not even libc or OpenSSL, so one binary runs on every distribution -->
+  <PropertyGroup Condition="$(RuntimeIdentifier.StartsWith('linux-musl'))">
+    <StaticExecutable>true</StaticExecutable>
+    <StaticOpenSslLinking>true</StaticOpenSslLinking>
+  </PropertyGroup>
+
+  <!-- Windows has its own time zone names. Translating them for Google and Outlook needs ICU, which is part of Windows. -->
+  <PropertyGroup Condition="$(RuntimeIdentifier.StartsWith('win'))">
+    <InvariantGlobalization>false</InvariantGlobalization>
+  </PropertyGroup>
+
   <!-- Release builds carry calterm's own Google and Outlook clients, so users don't need one. CI sets these from GitHub secrets. -->
   <ItemGroup Condition="'$(CALTERM_GOOGLE_CLIENT_ID)' != ''">
     <AssemblyMetadata Include="GoogleClientId" Value="$(CALTERM_GOOGLE_CLIENT_ID)" />
@@ -24,6 +35,7 @@
 
   <ItemGroup>
     <PackageReference Include="Spectre.Console" Version="0.57.2" />
+    <PackageReference Include="System.Security.Cryptography.ProtectedData" Version="11.0.0" />
   </ItemGroup>
 
 </Project>

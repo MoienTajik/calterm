@@ -4,12 +4,18 @@ calterm is a C# console app on .NET 11 that draws with [Spectre.Console](https:/
 
 ## Build
 
-You need the [.NET 11 SDK](https://dotnet.microsoft.com/download) and the Xcode command line tools (`xcode-select --install`).
+You need the [.NET 11 SDK](https://dotnet.microsoft.com/download) and a C toolchain: the Xcode command line tools on macOS (`xcode-select --install`), or Visual Studio with "Desktop development with C++" on Windows.
 
 ```bash
 git clone https://github.com/MoienTajik/calterm.git
 cd calterm
-dotnet publish -c Release -r osx-arm64 -o dist   # osx-x64 on an Intel Mac
+dotnet publish -c Release -r osx-arm64 -o dist   # or osx-x64, win-x64, win-arm64
+```
+
+On Linux, build in a container. The result needs nothing from the system, not even libc, so it runs on every distribution:
+
+```bash
+docker run --rm -v "$PWD:/src" -w /src mcr.microsoft.com/dotnet/sdk:11.0-alpine-aot sh build-linux.sh
 ```
 
 The result is `dist/calterm`. To run it as `calterm` from anywhere, put it on your `PATH`:
@@ -37,12 +43,12 @@ git tag v0.0.2
 git push origin v0.0.2
 ```
 
-The tag starts [`release.yml`](.github/workflows/release.yml). It builds for Apple silicon and Intel, runs the self-check, and publishes a GitHub release with both archives and a `SHA256SUMS` file. The version comes from the tag. A tag with a hyphen, like `v0.0.2-rc.1`, becomes a pre-release.
+The tag starts [`release.yml`](.github/workflows/release.yml). It builds for macOS, Linux and Windows, on x64 and arm64, installs the result on each with the install scripts, runs the self-check, and publishes a GitHub release with the archives and a `SHA256SUMS` file. Pull requests get the same checks without publishing. The version comes from the tag. A tag with a hyphen, like `v0.0.2-rc.1`, becomes a pre-release.
 
 Published releases are immutable: their files and tag can't be changed, and a tag name can't be used again. If a release is bad, publish a new version. To check a download against GitHub's signed record of the release:
 
 ```bash
-gh release verify-asset v0.0.2 calterm-v0.0.2-osx-arm64.tar.gz
+gh release verify-asset v0.0.3 calterm-osx-arm64.tar.gz
 ```
 
 The build puts the Google and Outlook clients into the binary from the repository secrets `CALTERM_GOOGLE_CLIENT_ID`, `CALTERM_GOOGLE_CLIENT_SECRET` and `CALTERM_OUTLOOK_CLIENT_ID`. That keeps them out of the source, but anyone with the binary can read them. Google and Microsoft expect this for desktop apps, so never add a secret here that has to stay private.
@@ -65,7 +71,8 @@ Code outside `Google.cs` and `Outlook.cs` never checks which service an account 
 
 ## Good to know
 
-- Settings are in `~/.config/calterm/config.toml` and accounts in `accounts.json` next to it. Sign-ins are in the macOS Keychain.
+- Settings are in `~/.config/calterm/config.toml` and accounts in `accounts.json` next to it. Sign-ins are in the macOS Keychain, or in `tokens` next to it on Windows (encrypted) and Linux (readable only by you).
+- The install scripts are `docs/install.sh` and `docs/install.ps1`. They are live as soon as they are on `main`, and download the latest release by file name, so keep the names of the archives. The Linux binary includes OpenSSL: a security fix there needs a new release.
 - Client IDs can also come from `CALTERM_GOOGLE_CLIENT_ID`, `CALTERM_GOOGLE_CLIENT_SECRET` and `CALTERM_OUTLOOK_CLIENT_ID`.
 - Outlook has been tested with a personal Microsoft account: signing in, and listing, adding, editing and deleting single and repeating events. Work accounts, guests and Teams calls are untested. Personal accounts have no Teams calls.
 - Known shortcuts in the code are marked with a `ponytail:` comment that says what to do when they start to matter.

@@ -8,22 +8,27 @@ Your Google and Outlook calendars, in the terminal.
 
 See your month, week, day or agenda, and add, change or delete events without leaving the keyboard. Connect as many accounts as you like and see them together.
 
-> calterm is an early version for macOS. Google Calendar works. Outlook is new and has been tested with a personal Microsoft account, but not with a work or school account.
+> calterm is an early version, used mostly on macOS so far. Linux and Windows are new. Google Calendar works. Outlook is new and has been tested with a personal Microsoft account, but not with a work or school account.
 
 ## Install
 
-Download the file for your Mac from the [latest release](https://github.com/MoienTajik/calterm/releases/latest): `osx-arm64` for Apple silicon, `osx-x64` for Intel. Get `SHA256SUMS` too, and check that the download is intact before you unpack it:
+On macOS and Linux:
 
 ```bash
-shasum -a 256 --check --ignore-missing SHA256SUMS
-tar -xzf calterm-*.tar.gz
-sudo mkdir -p /usr/local/bin
-sudo mv calterm /usr/local/bin/
+curl -fsSL https://moien.dev/calterm/install.sh | sh
 ```
 
-The first command should print `OK`. If macOS won't open calterm because it can't verify the developer, run `xattr -d com.apple.quarantine /usr/local/bin/calterm`.
+On Windows, in PowerShell:
 
-A Homebrew package is planned. You can also [build it from source](DEVELOPMENT.md#build).
+```powershell
+irm https://moien.dev/calterm/install.ps1 | iex
+```
+
+It finds the right version for your computer, checks the download, and adds calterm to your `PATH`. It doesn't need `sudo` or an administrator. Run it again to update.
+
+You can read the scripts first ([install.sh](docs/install.sh), [install.ps1](docs/install.ps1)), download a file from the [latest release](https://github.com/MoienTajik/calterm/releases/latest) yourself, or [build it from source](DEVELOPMENT.md#build).
+
+To uninstall, delete `~/.local/bin/calterm`, or `%LOCALAPPDATA%\Programs\calterm` on Windows. Your settings are in `~/.config/calterm`.
 
 Then have a look around with sample data. No account needed:
 
@@ -42,7 +47,7 @@ calterm account add outlook
 
 With a work or school Microsoft account, your administrator may have to approve calterm first.
 
-Run it again to add another account. Your sign-in is kept in the macOS Keychain.
+Run it again to add another account. Your sign-in is kept in the macOS Keychain, in an encrypted file on Windows, and in a file that only you can read on Linux.
 
 ### Use your own Google client
 

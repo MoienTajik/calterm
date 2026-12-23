@@ -1,9 +1,10 @@
 using System.Diagnostics;
+using System.Security.Cryptography;
 using System.Text;
 
 namespace Calterm;
 
-/// <summary>Refresh tokens live in the macOS Keychain; on other systems in a 0600 file.</summary>
+/// <summary>Refresh tokens live in the macOS Keychain; elsewhere in a file: encrypted for this user on Windows, 0600 on Linux.</summary>
 static class Secrets
 {
     static string FilePath(string key) => Path.Combine(Paths.Dir, "tokens", Convert.ToHexString(Encoding.UTF8.GetBytes(key)));
@@ -29,8 +30,15 @@ static class Secrets
             return;
         }
         Directory.CreateDirectory(Path.GetDirectoryName(FilePath(key))!);
-        File.WriteAllText(FilePath(key), secret);
-        if (!OperatingSystem.IsWindows()) File.SetUnixFileMode(FilePath(key), UnixFileMode.UserRead | UnixFileMode.UserWrite);
+        var bytes = Encoding.UTF8.GetBytes(secret);
+        if (OperatingSystem.IsWindows()) { File.WriteAllBytes(FilePath(key), ProtectedData.Protect(bytes, null, DataProtectionScope.CurrentUser)); return; }
+        // a new file each time, so that nobody else can read it at any moment
+        File.Delete(FilePath(key));
+        using var file = new FileStream(FilePath(key), new FileStreamOptions
+        {
+            Mode = FileMode.CreateNew, Access = FileAccess.Write, UnixCreateMode = UnixFileMode.UserRead | UnixFileMode.UserWrite,
+        });
+        file.Write(bytes);
     }
 
     public static string? Get(string key)
@@ -40,7 +48,10 @@ static class Secrets
             var (code, o) = Security("find-generic-password", "-s", "calterm", "-a", key, "-w");
             return code == 0 ? o : null;
         }
-        return File.Exists(FilePath(key)) ? File.ReadAllText(FilePath(key)) : null;
+        if (!File.Exists(FilePath(key))) return null;
+        var bytes = File.ReadAllBytes(FilePath(key));
+        try { return Encoding.UTF8.GetString(OperatingSystem.IsWindows() ? ProtectedData.Unprotect(bytes, null, DataProtectionScope.CurrentUser) : bytes); }
+        catch (CryptographicException) { return null; } // copied from another computer or user: sign in again
     }
 
     public static void Delete(string key)

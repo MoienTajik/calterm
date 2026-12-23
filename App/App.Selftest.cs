@@ -65,6 +65,12 @@ sealed partial class App
         Check(TimeZoneInfo.FindSystemTimeZoneById(EventChanges.Zone).GetUtcOffset(d) == TimeZoneInfo.Local.GetUtcOffset(d), "time zone name");
         if (File.Exists("/etc/localtime") && Environment.GetEnvironmentVariable("TZ") is null or "" && File.ResolveLinkTarget("/etc/localtime", false) is { } link)
             Check(link.FullName.EndsWith("/" + EventChanges.Zone), "time zone name as in the system settings");
+        if (!OperatingSystem.IsMacOS()) // there it would write to the real Keychain
+        {
+            Secrets.Set("selftest", "a"); Secrets.Set("selftest", "tökén");
+            Check(Secrets.Get("selftest") == "tökén", "stored sign-in");
+            Secrets.Delete("selftest"); Check(Secrets.Get("selftest") == null, "deleted sign-in");
+        }
         EventSelftest(Check, d);
         Check(Buf.Cells("🏐 Volleyball") == 13, "emoji is two cells");
         Check(Buf.Cells("👩🏻‍⚕️ Therapy") == 10, "joined emoji is two cells");

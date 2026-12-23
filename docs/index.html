@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>calterm: your calendar in the terminal</title>
-<meta name="description" content="See and manage your Google and Outlook calendars from the terminal on your Mac.">
+<meta name="description" content="See and manage your Google and Outlook calendars from the terminal on macOS, Linux and Windows.">
 <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'><rect width='32' height='32' rx='7' fill='%230f1117'/><rect x='6' y='7' width='20' height='5' fill='%236cb6ff'/><path d='M6 15h5v5H6zM13.5 15h5v5h-5zM6 22h5v4H6z' fill='%23d5dbe3'/><path d='M21 15h5v5h-5z' fill='%23f2a65a'/></svg>">
 <style>
 :root{color-scheme:dark;--bg:#0f1117;--ink:#d5dbe3;--dim:#9aa4b2;--line:#2b3240;--blue:#6cb6ff}
@@ -20,7 +20,6 @@ h1{font-size:clamp(34px,5.5vw,52px);line-height:1.08;letter-spacing:-.02em;color
 h2{font-size:24px;line-height:1.25;color:#fff;margin:0 0 12px}
 p,li{max-width:66ch}img{display:block;width:100%;height:auto;border-radius:14px;margin-block:40px 56px}
 .lede{font-size:20px;color:var(--dim)}
-.btn{display:inline-block;margin:12px 20px 0 0;padding:11px 20px;border-radius:8px;background:var(--blue);color:#0f1117;font-weight:650;text-decoration:none}
 .cols{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,400px),1fr));gap:48px 64px}
 pre{overflow-x:auto;background:#1a2130;border-radius:8px;padding:16px;font-size:14px;line-height:1.7}code{font-family:ui-monospace,Menlo,monospace;overflow-wrap:anywhere}
 ul{padding-left:20px}.doc h2{margin-top:40px}
@@ -30,8 +29,12 @@ ul{padding-left:20px}.doc h2{margin-top:40px}
 <header><a href="./">calterm</a><a href="https://github.com/MoienTajik/calterm">GitHub</a><a href="privacy.html">Privacy policy</a></header>
 <main>
 <h1>Your Google and Outlook calendars, in the terminal</h1>
-<p class="lede">calterm is a free app for macOS. See your month, week, day or agenda, and add, change or delete events without leaving the keyboard.</p>
-<a class="btn" href="https://github.com/MoienTajik/calterm/releases/latest">Download for Mac</a><a href="https://github.com/MoienTajik/calterm#install">How to install</a>
+<p class="lede">calterm is a free app for macOS, Linux and Windows. See your month, week, day or agenda, and add, change or delete events without leaving the keyboard.</p>
+<p>Install it on macOS or Linux:</p>
+<pre><code>curl -fsSL https://moien.dev/calterm/install.sh | sh</code></pre>
+<p>Or on Windows, in PowerShell:</p>
+<pre><code>irm https://moien.dev/calterm/install.ps1 | iex</code></pre>
+<a href="https://github.com/MoienTajik/calterm#install">More about installing</a>
 <img src="calterm.png" width="2010" height="1320" alt="calterm showing a month of events from several calendars in a terminal window">
 <div class="cols">
 <section>
@@ -60,7 +63,7 @@ calterm account add google</code></pre>
 </section>
 <section>
 <h2>Your data stays with you</h2>
-<p>calterm has no server. It talks directly from your Mac to Google or Microsoft, and its developer never receives your calendar data or your sign-in. The <a href="privacy.html">privacy policy</a> has the details.</p>
+<p>calterm has no server. It talks directly from your computer to Google or Microsoft, and its developer never receives your calendar data or your sign-in. The <a href="privacy.html">privacy policy</a> has the details.</p>
 <p>The code is public <a href="https://github.com/MoienTajik/calterm">on GitHub</a>. Outlook support is new and hasn't been tested with a work or school account yet.</p>
 </section>
 </div>

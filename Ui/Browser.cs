@@ -9,7 +9,8 @@ static class Browser
         if (!url.StartsWith("https://") && !url.StartsWith("http://")) return;
         try
         {
-            var psi = new ProcessStartInfo(OperatingSystem.IsMacOS() ? "open" : OperatingSystem.IsWindows() ? "explorer" : "xdg-open")
+            if (OperatingSystem.IsWindows()) { Process.Start(new ProcessStartInfo(url) { UseShellExecute = true }); return; }
+            var psi = new ProcessStartInfo(OperatingSystem.IsMacOS() ? "open" : "xdg-open")
             {
                 RedirectStandardError = true, RedirectStandardOutput = true,
             };

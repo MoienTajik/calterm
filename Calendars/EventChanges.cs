@@ -8,7 +8,8 @@ static class EventChanges
 {
     /// <summary>This computer's time zone, by its IANA name.</summary>
     public static string Zone => SystemZone() is { } name ? name : TimeZoneInfo.Local.HasIanaId ? TimeZoneInfo.Local.Id
-        : TimeZoneInfo.TryConvertWindowsIdToIanaId(TimeZoneInfo.Local.Id, out var id) ? id : "UTC";
+        : TimeZoneInfo.TryConvertWindowsIdToIanaId(TimeZoneInfo.Local.Id, out var id) ? id
+        : throw new InvalidOperationException($"Unknown time zone: {TimeZoneInfo.Local.Id}."); // guessing would save the wrong time
 
     /// <summary>
     /// The name chosen in the system settings. On a Mac .NET finds the zone by its rules and may name another one
