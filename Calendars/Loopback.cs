@@ -36,7 +36,7 @@ sealed class Loopback : IDisposable
             using var stream = client.GetStream();
             using var reader = new StreamReader(stream, Encoding.ASCII, false, 4096, leaveOpen: true);
             var query = Query(await reader.ReadLineAsync(ct) ?? "");
-            if (query.ContainsKey("code")) await Reply(stream, "200 OK", "calterm is connected. You can close this tab.", ct);
+            if (query.ContainsKey("code")) await Reply(stream, "200 OK", "Signed in. You can close this tab and go back to calterm.", ct);
             else if (query.ContainsKey("error")) await Reply(stream, "200 OK", "Sign-in was cancelled. You can close this tab.", ct);
             else { await Reply(stream, "404 Not Found", "", ct); continue; } // favicon and other stray requests
             return query;

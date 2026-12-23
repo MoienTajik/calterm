@@ -20,7 +20,7 @@ static class Rest
         using var res = await Http.SendAsync(req);
         var body = await res.Content.ReadAsStringAsync();
         if (!res.IsSuccessStatusCode)
-            throw new HttpRequestException($"{(int)res.StatusCode} from {new Uri(url).Host}: {Reason(body)}", null, res.StatusCode);
+            throw new HttpRequestException($"{(int)res.StatusCode} from {new Uri(url).Host}{(body == "" ? "" : ": " + Reason(body))}", null, res.StatusCode);
         return body == "" ? default : JsonDocument.Parse(body).RootElement;
     }
 

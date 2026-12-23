@@ -1,3 +1,4 @@
+using System.Net;
 using System.Globalization;
 using System.Text.Json;
 using System.Text.Json.Nodes;
@@ -43,7 +44,13 @@ sealed class Outlook : Provider
 
     public override async Task<List<Cal>> Calendars(string token)
     {
-        var json = await Rest.Get(Api + "/me/calendars?$top=100", token);
+        JsonElement json;
+        try { json = await Rest.Get(Api + "/me/calendars?$top=100", token); }
+        catch (HttpRequestException e) when (e.StatusCode is HttpStatusCode.Unauthorized or HttpStatusCode.NotFound)
+        {
+            // Microsoft's answer when the sign-in is fine but there is no mailbox, as with a work account without a license for one
+            throw new InvalidOperationException("This account doesn't seem to have an Outlook calendar. A work or school account needs a Microsoft 365 license that includes Outlook.", e);
+        }
         return json.GetProperty("value").EnumerateArray().Select(i => new Cal
         {
             Id = Rest.Str(i, "id"), Name = Rest.Str(i, "name"), Hex = Rest.Str(i, "hexColor"), Writable = Rest.True(i, "canEdit"),
