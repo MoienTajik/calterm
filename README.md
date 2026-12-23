@@ -4,37 +4,30 @@
 
 # calterm
 
-Google and Outlook calendars in your terminal.
+Your Google and Outlook calendars, in the terminal.
 
-- Month, week, day and agenda views
-- Create, edit and delete events, including repeating events, guests and video links
-- Several accounts side by side
-- JSON output for scripts and AI agents
-- One small native binary, with no runtime to install
+See your month, week, day or agenda, and add, change or delete events without leaving the keyboard. Connect as many accounts as you like and see them together.
 
-> Early version. Used on macOS with Google Calendar. Outlook support is written but not yet tested with a real account.
+> calterm is an early version for macOS. Google Calendar works; Outlook hasn't been tested with a real account yet.
 
 ## Install
 
-Build it with the [.NET 11 SDK](https://dotnet.microsoft.com/download) and the Xcode command line tools:
+A Homebrew package is planned. Until then, [build it from source](DEVELOPMENT.md#build), which takes a few commands.
+
+Then have a look around with sample data. No account needed:
 
 ```bash
-git clone https://github.com/MoienTajik/calterm.git
-cd calterm
-dotnet publish -c Release -r osx-arm64 -o dist   # osx-x64 on Intel
-./dist/calterm --demo                            # try it with sample data
+calterm --demo
 ```
 
-The commands below assume that `dist/calterm` is on your `PATH`.
+## Connect your calendar
 
-## Connect Google Calendar
+For now, calterm needs a Google client of your own. You set it up once, and it's free:
 
-calterm uses your own Google client, so you need to create one first:
-
-1. Create a project in the [Google Cloud console](https://console.cloud.google.com) and enable the **Google Calendar API**.
-2. Set up the OAuth consent screen and add yourself as a test user.
+1. In the [Google Cloud console](https://console.cloud.google.com), create a project and enable the **Google Calendar API**.
+2. Set up the OAuth consent screen and add your own email as a test user.
 3. Create an OAuth client of type **Desktop app**.
-4. Put its ID and secret in `~/.config/calterm/config.toml`:
+4. Copy its ID and secret into `~/.config/calterm/config.toml`:
 
    ```toml
    [google]
@@ -42,27 +35,57 @@ calterm uses your own Google client, so you need to create one first:
    client_secret = "..."
    ```
 
-5. Run `calterm account add google` and sign in.
+Then sign in. Your browser opens, and you choose which calendars to show:
 
-On macOS, sign-ins are stored in the Keychain.
+```bash
+calterm account add google
+```
 
-## Keys
+Run it again to add another account. Your sign-in is kept in the macOS Keychain.
 
-| Key | Does |
+## Use it
+
+Start it with `calterm`. The bottom line always shows the keys that work where you are.
+
+**Look around**
+
+| Key | |
 |---|---|
-| `m` `w` `d` `a` | month, week, day, agenda |
+| `m` `w` `d` `a` | month, week, day or agenda |
 | `←` `↓` `↑` `→` | move |
-| `t` / `g` | today / go to a date |
-| `n` / `p` | next / previous |
-| `enter` | open the day; in the agenda, edit the event |
-| `c` / `x` | new event / delete the event (agenda) |
-| `j` / `o` | join the call / open in the browser (agenda) |
-| `,` | settings and accounts |
-| `esc` / `q` | back / quit |
+| `n` `p` | next or previous month or week |
+| `t` | today |
+| `g` | go to a date |
+| `enter` | open the selected day in the agenda |
+| `esc` | back |
+| `q` | quit |
 
-Dates and times can be typed the short way: `fri`, `24 to 26 dec`, `13-14:30`, `all day`.
+**Work with events**
 
-## Command line
+| Key | |
+|---|---|
+| `c` | new event |
+| `enter` | edit the selected event, in the agenda |
+| `x` | delete the selected event, in the agenda |
+| `j` | join its video call, in the agenda |
+| `o` | open it in the browser, in the agenda |
+
+In the event form, `↓↑` moves between fields and `←→` changes a value. You can also type dates and times the way you'd say them:
+
+| Field | Examples |
+|---|---|
+| Date | `fri`, `tomorrow`, `24 dec`, `24 to 26 dec` |
+| Time | `13-14:30`, `1pm-2pm`, `all day` |
+
+`enter` saves after asking once more, and `esc` backs out. If an event has guests, you choose whether to email them. Outlook always emails them.
+
+**Make it yours**
+
+Press `,` for settings: theme, default view, first day of the week, 12 or 24-hour time, week numbers, weekends and more. Your accounts are there too, where you can hide single calendars.
+
+## Scripts and AI agents
+
+You can also manage events with commands. Add `-o json` for output that programs can read:
 
 ```bash
 calterm event list --from today --to fri -o json
@@ -71,4 +94,8 @@ calterm event edit ID --time 14-15
 calterm event delete ID
 ```
 
-These commands don't ask for confirmation. On Google, guests are only emailed if you add `--notify`; Outlook always emails them, so calterm requires `--notify` there. `calterm --help` lists everything.
+`ID` comes from `event list`. These commands act right away, without asking. Guests are only emailed if you add `--notify`, which Outlook requires for events with guests. See `calterm --help` for all options.
+
+---
+
+Want to work on calterm itself? See [DEVELOPMENT.md](DEVELOPMENT.md).
