@@ -131,7 +131,7 @@ sealed partial class App
         check(EventChanges.MergeGuests(now.EnumerateArray(), old, same with { Guests = ["a@b.co", "c@b.co"] }, x => x.GetProperty("email").GetString()!, x => new() { ["email"] = x }).ToJsonString()
             == """[{"email":"me@b.co","self":true},{"email":"a@b.co","responseStatus":"accepted"},{"email":"c@b.co"}]""", "guest changes keep the other replies");
         // the series began in summer: it must move to 11:00 on its own clock, not by a fixed UTC offset
-        var zone = TimeZoneInfo.Local.HasIanaId ? TimeZoneInfo.Local.Id : "UTC";
+        var zone = EventChanges.Zone;
         var first = new DateTime(2026, 7, 1, 9, 0, 0);
         check(EventChanges.SeriesTime(new DateTimeOffset(first), zone, old, same with { Start = d.AddHours(11), End = d.AddHours(12) }) == (first.AddHours(2), first.AddHours(3)), "series time");
 

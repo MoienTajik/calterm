@@ -18,6 +18,7 @@ defaults:
 jobs:
   build:
     strategy:
+      fail-fast: false # one run shows every platform's problems
       matrix:
         include:
           # Mac runners are often out of capacity, most of all Apple silicon ones, so everything for the Mac
@@ -118,6 +119,7 @@ jobs:
   install: # what people get, installed the way they do it; the Mac does this in its build job
     needs: checksums
     strategy:
+      fail-fast: false # one run shows every platform's problems
       matrix:
         os: [ubuntu-latest, ubuntu-24.04-arm, windows-latest, windows-11-arm]
     runs-on: ${{ matrix.os }}
