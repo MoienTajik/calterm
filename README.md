@@ -8,8 +8,6 @@ Your Google and Outlook calendars, in the terminal.
 
 See your month, week, day or agenda, and add, change or delete events without leaving the keyboard. Connect as many accounts as you like and see them together.
 
-> calterm is an early version, used mostly on macOS so far. Linux and Windows are new. Google Calendar works. Outlook is new and has been tested with a personal Microsoft account, but not with a work or school account.
-
 ## Install
 
 On macOS and Linux:
