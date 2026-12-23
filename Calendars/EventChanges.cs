@@ -18,7 +18,7 @@ static class EventChanges
     static string? SystemZone()
     {
         const string link = "/etc/localtime", folder = "/zoneinfo/";
-        if (Environment.GetEnvironmentVariable("TZ") is { Length: > 0 } || !File.Exists(link)) return null;
+        if (Environment.GetEnvironmentVariable("TZ") is not null || !File.Exists(link)) return null;
         var target = File.ResolveLinkTarget(link, false)?.FullName ?? "";
         var at = target.IndexOf(folder, StringComparison.Ordinal);
         return at >= 0 && TimeZoneInfo.TryFindSystemTimeZoneById(target[(at + folder.Length)..], out var zone) ? zone.Id : null;

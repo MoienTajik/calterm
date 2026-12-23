@@ -63,7 +63,7 @@ sealed partial class App
             Check(outlook.ClientId(own) == "own", "own Outlook client");
         }
         Check(TimeZoneInfo.FindSystemTimeZoneById(EventChanges.Zone).GetUtcOffset(d) == TimeZoneInfo.Local.GetUtcOffset(d), "time zone name");
-        if (File.Exists("/etc/localtime") && Environment.GetEnvironmentVariable("TZ") is null or "" && File.ResolveLinkTarget("/etc/localtime", false) is { } link)
+        if (File.Exists("/etc/localtime") && Environment.GetEnvironmentVariable("TZ") is null && File.ResolveLinkTarget("/etc/localtime", false) is { } link)
             Check(link.FullName.EndsWith("/" + EventChanges.Zone), "time zone name as in the system settings");
         if (!OperatingSystem.IsMacOS()) // there it would write to the real Keychain
         {
