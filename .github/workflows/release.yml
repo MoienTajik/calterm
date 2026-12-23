@@ -22,7 +22,8 @@ jobs:
         include:
           # Mac runners are often out of capacity, most of all Apple silicon ones, so everything for the Mac
           # happens in this one job. It can't run the arm64 build.
-          - { name: osx, builds: osx-arm64 osx-x64, os: macos-15-intel }
+          # Not macos-15: with its Xcode 16, .NET uses an old linker that fails on the x64 build.
+          - { name: osx, builds: osx-arm64 osx-x64, os: macos-26-intel }
           - { name: linux-x64, os: ubuntu-latest }
           - { name: linux-arm64, os: ubuntu-24.04-arm }
           - { name: win-x64, os: windows-latest }
