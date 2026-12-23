@@ -51,12 +51,17 @@ The build puts the Google client into the binary from the repository secrets `CA
 
 | File | |
 |---|---|
-| `Program.cs` | start-up, main loop, keys, sync, the calendar and settings screens, self-check |
-| `Form.cs` | creating, editing and deleting events |
-| `Cli.cs` | commands and JSON output |
-| `Providers.cs` | Google, Outlook and demo calendars, and sign-in |
-| `Data.cs` | events, accounts, settings file, stored sign-ins |
-| `Ui.cs` | colours and the character grid that screens draw into |
+| `App/App.cs` | state, main loop, sync, and the keys that move around the calendar |
+| `App/App.*.cs` | one file per screen, plus the event form, the commands (`Cli`) and the self-check |
+| `App/Parse.cs` | reading typed dates, times and guest lists |
+| `Calendars/Provider.cs` | what a calendar service has to offer, and how services differ |
+| `Calendars/Google.cs`, `Outlook.cs` | everything that is specific to one service |
+| `Calendars/ICalendars.cs`, `DemoCalendars.cs` | what the app talks to: real accounts, or samples for `--demo` |
+| `Calendars/OAuth.cs`, `Loopback.cs`, `Rest.cs`, `EventChanges.cs` | sign-in, HTTP and edits, shared by all services |
+| `Data/` | events, accounts, settings file, stored sign-ins |
+| `Ui/` | colours, the character grid that screens draw into, opening the browser |
+
+Code outside `Google.cs` and `Outlook.cs` never checks which service an account uses. If the app has to act differently for one, add a member to `Provider`, such as `AlwaysEmailsGuests`, and ask that. To add a service, derive from `Provider` and list it in `Provider.All`.
 
 ## Good to know
 
