@@ -1,0 +1,70 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>calterm: your calendar in the terminal</title>
+<meta name="description" content="See and manage your Google and Outlook calendars from the terminal on your Mac.">
+<link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'><rect width='32' height='32' rx='7' fill='%230f1117'/><rect x='6' y='7' width='20' height='5' fill='%236cb6ff'/><path d='M6 15h5v5H6zM13.5 15h5v5h-5zM6 22h5v4H6z' fill='%23d5dbe3'/><path d='M21 15h5v5h-5z' fill='%23f2a65a'/></svg>">
+<style>
+:root{color-scheme:dark;--bg:#0f1117;--ink:#d5dbe3;--dim:#9aa4b2;--line:#2b3240;--blue:#6cb6ff}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:17px/1.6 system-ui,-apple-system,"Segoe UI",sans-serif}
+header,main,footer{max-width:1120px;margin:auto;padding-inline:max(5vw,16px)}
+header,footer{display:flex;flex-wrap:wrap;gap:4px 24px;align-items:center;padding-block:16px}
+header a:first-child{margin-right:auto;font:700 19px ui-monospace,Menlo,monospace;color:var(--blue);text-decoration:none}
+header a,footer a{padding-block:8px}
+footer{border-top:1px solid var(--line);margin-top:64px;color:var(--dim);font-size:15px}
+a{color:var(--blue);text-underline-offset:3px}a:focus-visible{outline:2px solid var(--blue);outline-offset:3px}
+h1{font-size:clamp(34px,5.5vw,52px);line-height:1.08;letter-spacing:-.02em;color:#fff;margin:40px 0 16px;text-wrap:balance}
+h2{font-size:24px;line-height:1.25;color:#fff;margin:0 0 12px}
+p,li{max-width:66ch}img{display:block;width:100%;height:auto;border-radius:14px;margin-block:40px 56px}
+.lede{font-size:20px;color:var(--dim)}
+.btn{display:inline-block;margin:12px 20px 0 0;padding:11px 20px;border-radius:8px;background:var(--blue);color:#0f1117;font-weight:650;text-decoration:none}
+.cols{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,400px),1fr));gap:48px 64px}
+pre{overflow-x:auto;background:#1a2130;border-radius:8px;padding:16px;font-size:14px;line-height:1.7}code{font-family:ui-monospace,Menlo,monospace;overflow-wrap:anywhere}
+ul{padding-left:20px}.doc h2{margin-top:40px}
+</style>
+</head>
+<body>
+<header><a href="./">calterm</a><a href="https://github.com/MoienTajik/calterm">GitHub</a><a href="privacy.html">Privacy policy</a></header>
+<main>
+<h1>Your Google and Outlook calendars, in the terminal</h1>
+<p class="lede">calterm is a free app for macOS. See your month, week, day or agenda, and add, change or delete events without leaving the keyboard.</p>
+<a class="btn" href="https://github.com/MoienTajik/calterm/releases/latest">Download for Mac</a><a href="https://github.com/MoienTajik/calterm#install">How to install</a>
+<img src="calterm.png" width="2010" height="1320" alt="calterm showing a month of events from several calendars in a terminal window">
+<div class="cols">
+<section>
+<h2>What it does</h2>
+<ul>
+<li>Shows the calendars of all your accounts together, and lets you hide the ones you don't need.</li>
+<li>Creates, edits and deletes events, with guests, video calls and repeats.</li>
+<li>Joins a video call or opens an event in the browser with one key.</li>
+<li>Offers commands with JSON output, for scripts and AI agents.</li>
+</ul>
+</section>
+<section>
+<h2>Try it without an account</h2>
+<p>The demo opens the full app with sample data. When you're ready, connect your own calendar.</p>
+<pre><code>calterm --demo
+calterm account add google</code></pre>
+</section>
+<section>
+<h2>How it uses your Google data</h2>
+<p>When you connect a Google account, calterm asks for permission to use:</p>
+<ul>
+<li><strong>your email address</strong>, to label the account</li>
+<li><strong>your list of calendars</strong>, so you can choose which to show</li>
+<li><strong>your events</strong>, to show them, and to create, change or delete them when you ask</li>
+</ul>
+</section>
+<section>
+<h2>Your data stays with you</h2>
+<p>calterm has no server. It talks directly from your Mac to Google or Microsoft, and its developer never receives your calendar data or your sign-in. The <a href="privacy.html">privacy policy</a> has the details.</p>
+<p>The code is public <a href="https://github.com/MoienTajik/calterm">on GitHub</a>. Outlook support is new and hasn't been tested with a real account yet.</p>
+</section>
+</div>
+</main>
+<footer><span>calterm is made by <a href="https://moien.dev">Moien Tajik</a></span><a href="privacy.html">Privacy policy</a><a href="https://github.com/MoienTajik/calterm/issues">Questions and issues</a></footer>
+</body>
+</html>

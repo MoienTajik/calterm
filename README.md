@@ -1,5 +1,5 @@
 <p align="center">
-  <img src="assets/calterm.png" alt="calterm showing a month of events in the terminal" width="900">
+  <img src="docs/calterm.png" alt="calterm showing a month of events in the terminal" width="900">
 </p>
 
 # calterm
@@ -111,6 +111,6 @@ calterm event delete ID
 
 ---
 
-calterm has no server: your calendar data stays between your computer and Google or Microsoft. See [PRIVACY.md](PRIVACY.md).
+calterm has no server: your calendar data stays between your computer and Google or Microsoft. See the [privacy policy](https://moien.dev/calterm/privacy.html).
 
 Want to work on calterm itself? See [DEVELOPMENT.md](DEVELOPMENT.md).
