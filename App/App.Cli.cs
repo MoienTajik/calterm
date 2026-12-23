@@ -29,6 +29,7 @@ sealed partial class App
         ID         the id from "event list". Times are in this computer's time zone.
         list       shows 7 days from today; --to is included. Hidden calendars are left out unless named with --calendar.
         all-day    events have dates only, and their end is the last day.
+        EMAIL      if Google and Outlook use the same address, put the service first: outlook:me@example.com.
         --all      for repeating events: change or delete the whole series instead of this event only.
         --guests   replaces the guest list. --notes replaces the notes. Use "" to clear a field.
         --notify   email the guests. Without it nobody is emailed. Outlook always emails guests, so there it is required.
@@ -141,10 +142,21 @@ sealed partial class App
     int RemoveAccountCommand(string email, bool json)
     {
         if (demo) throw new InvalidOperationException("Demo accounts can't be removed.");
-        Remove(accounts.Find(a => a.Email.Equals(email, StringComparison.OrdinalIgnoreCase)) ?? throw new InvalidOperationException($"No account {email}."));
-        Console.WriteLine(json ? ToText(new JsonObject { ["removed"] = email }) : "Removed " + email);
+        var found = Named(email);
+        if (found.Count > 1) throw new UsageException(Several(email, found));
+        Remove(found[0]);
+        Console.WriteLine(json ? ToText(new JsonObject { ["removed"] = found[0].Email, ["provider"] = found[0].ProviderId }) : $"Removed {found[0].Key}");
         return 0;
     }
+
+    /// <summary>The accounts meant by an email address, or by one with its service in front, such as outlook:me@example.com.</summary>
+    List<Account> Named(string name)
+    {
+        var found = accounts.Where(a => name.Equals(a.Email, StringComparison.OrdinalIgnoreCase) || name.Equals(a.Key, StringComparison.OrdinalIgnoreCase)).ToList();
+        return found.Count > 0 ? found : throw new InvalidOperationException($"No account {name}. Connected: {string.Join(", ", accounts.Select(a => a.Key))}.");
+    }
+
+    static string Several(string name, List<Account> found) => $"Several accounts use {name}. Name one: {string.Join(" or ", found.Select(a => a.Key))}.";
 
     int ListAccounts(bool json)
     {

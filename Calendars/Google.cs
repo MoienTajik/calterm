@@ -22,7 +22,7 @@ sealed class Google : Provider
     public override string Scope => "openid email https://www.googleapis.com/auth/calendar.calendarlist.readonly " + WriteScope;
     public override string WriteScope => "https://www.googleapis.com/auth/calendar.events";
     public override string RedirectHost => "127.0.0.1";
-    public override string AuthExtras => "&access_type=offline"; // without it there is no refresh token
+    public override string AuthExtras => "&prompt=consent&access_type=offline"; // without these there is no refresh token
     protected override bool HasClientSecret => true;
 
     // The user's own client wins over the built-in one. The built-in secret is only used with the built-in ID.

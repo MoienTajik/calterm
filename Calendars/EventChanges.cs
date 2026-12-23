@@ -7,8 +7,21 @@ namespace Calterm;
 static class EventChanges
 {
     /// <summary>This computer's time zone, by its IANA name.</summary>
-    public static string Zone => TimeZoneInfo.Local.HasIanaId ? TimeZoneInfo.Local.Id
+    public static string Zone => SystemZone() is { } name ? name : TimeZoneInfo.Local.HasIanaId ? TimeZoneInfo.Local.Id
         : TimeZoneInfo.TryConvertWindowsIdToIanaId(TimeZoneInfo.Local.Id, out var id) ? id : "UTC";
+
+    /// <summary>
+    /// The name chosen in the system settings. On a Mac .NET finds the zone by its rules and may name another one
+    /// with the same rules, such as MET for Europe/Amsterdam, which Outlook refuses.
+    /// </summary>
+    static string? SystemZone()
+    {
+        const string link = "/etc/localtime", folder = "/zoneinfo/";
+        if (Environment.GetEnvironmentVariable("TZ") is { Length: > 0 } || !File.Exists(link)) return null;
+        var target = File.ResolveLinkTarget(link, false)?.FullName ?? "";
+        var at = target.IndexOf(folder, StringComparison.Ordinal);
+        return at >= 0 && TimeZoneInfo.TryFindSystemTimeZoneById(target[(at + folder.Length)..], out var zone) ? zone.Id : null;
+    }
 
     /// <summary>A date and time as both Google and Outlook read it; the zone goes in a field of its own.</summary>
     public static string LocalTime(DateTime t) => t.ToString("yyyy-MM-ddTHH:mm:ss");

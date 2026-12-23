@@ -55,6 +55,16 @@ sealed partial class App
             own.Put("google.client_id", "own");
             Check(google.ClientId(own) == "own" && google.ClientSecret(own) != Build.GoogleClientSecret | Build.GoogleClientSecret == "", "own client");
         }
+        if (Environment.GetEnvironmentVariable("CALTERM_OUTLOOK_CLIENT_ID") == null)
+        {
+            var (outlook, own) = (new Outlook(), new Config());
+            Check(outlook.ClientId(own) == Build.OutlookClientId, "built-in Outlook client");
+            own.Put("outlook.client_id", "own");
+            Check(outlook.ClientId(own) == "own", "own Outlook client");
+        }
+        Check(TimeZoneInfo.FindSystemTimeZoneById(EventChanges.Zone).GetUtcOffset(d) == TimeZoneInfo.Local.GetUtcOffset(d), "time zone name");
+        if (File.Exists("/etc/localtime") && Environment.GetEnvironmentVariable("TZ") is null or "" && File.ResolveLinkTarget("/etc/localtime", false) is { } link)
+            Check(link.FullName.EndsWith("/" + EventChanges.Zone), "time zone name as in the system settings");
         EventSelftest(Check, d);
         Check(Buf.Cells("🏐 Volleyball") == 13, "emoji is two cells");
         Check(Buf.Cells("👩🏻‍⚕️ Therapy") == 10, "joined emoji is two cells");
@@ -65,7 +75,8 @@ sealed partial class App
             if (view == "week") Week(b, WeekDays(sel)); else if (view == "agenda") Agenda(b); else Month(b);
             for (var y = 0; y < b.H; y++) Console.WriteLine(b.Row(y));
         }
-        Console.WriteLine("selftest ok" + (Build.GoogleClientId != "" && Build.GoogleClientSecret != "" ? ", built-in Google client" : ""));
+        Console.WriteLine("selftest ok" + (Build.GoogleClientId != "" && Build.GoogleClientSecret != "" ? ", built-in Google client" : "")
+            + (Build.OutlookClientId != "" ? ", built-in Outlook client" : ""));
         return 0;
     }
 
@@ -117,6 +128,11 @@ sealed partial class App
         var zone = TimeZoneInfo.Local.HasIanaId ? TimeZoneInfo.Local.Id : "UTC";
         var first = new DateTime(2026, 7, 1, 9, 0, 0);
         check(EventChanges.SeriesTime(new DateTimeOffset(first), zone, old, same with { Start = d.AddHours(11), End = d.AddHours(12) }) == (first.AddHours(2), first.AddHours(3)), "series time");
+
+        var before = accounts;
+        accounts = [new Account { ProviderId = "google", Email = "me@b.co" }, new Account { ProviderId = "outlook", Email = "me@b.co" }];
+        check(Named("ME@b.co").Count == 2 && Named("outlook:me@b.co") is [{ ProviderId: "outlook" }], "accounts with the same address");
+        accounts = before;
 
         cfg = new Config();
         foreach (var (w, h) in new[] { (60, 16), (80, 24), (120, 37), (200, 60) })

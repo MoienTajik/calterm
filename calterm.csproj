@@ -13,10 +13,13 @@
     <StripSymbols>true</StripSymbols>
   </PropertyGroup>
 
-  <!-- Release builds carry calterm's own Google client, so users don't need one. CI sets these from GitHub secrets. -->
+  <!-- Release builds carry calterm's own Google and Outlook clients, so users don't need one. CI sets these from GitHub secrets. -->
   <ItemGroup Condition="'$(CALTERM_GOOGLE_CLIENT_ID)' != ''">
     <AssemblyMetadata Include="GoogleClientId" Value="$(CALTERM_GOOGLE_CLIENT_ID)" />
     <AssemblyMetadata Include="GoogleClientSecret" Value="$(CALTERM_GOOGLE_CLIENT_SECRET)" />
+  </ItemGroup>
+  <ItemGroup Condition="'$(CALTERM_OUTLOOK_CLIENT_ID)' != ''">
+    <AssemblyMetadata Include="OutlookClientId" Value="$(CALTERM_OUTLOOK_CLIENT_ID)" />
   </ItemGroup>
 
   <ItemGroup>

@@ -45,7 +45,7 @@ Published releases are immutable: their files and tag can't be changed, and a ta
 gh release verify-asset v0.0.2 calterm-v0.0.2-osx-arm64.tar.gz
 ```
 
-The build puts the Google client into the binary from the repository secrets `CALTERM_GOOGLE_CLIENT_ID` and `CALTERM_GOOGLE_CLIENT_SECRET`. That keeps it out of the source, but anyone with the binary can read it. Google expects this for desktop apps, so never add a secret here that has to stay private.
+The build puts the Google and Outlook clients into the binary from the repository secrets `CALTERM_GOOGLE_CLIENT_ID`, `CALTERM_GOOGLE_CLIENT_SECRET` and `CALTERM_OUTLOOK_CLIENT_ID`. That keeps them out of the source, but anyone with the binary can read them. Google and Microsoft expect this for desktop apps, so never add a secret here that has to stay private.
 
 ## Where things are
 
@@ -67,5 +67,5 @@ Code outside `Google.cs` and `Outlook.cs` never checks which service an account 
 
 - Settings are in `~/.config/calterm/config.toml` and accounts in `accounts.json` next to it. Sign-ins are in the macOS Keychain.
 - Client IDs can also come from `CALTERM_GOOGLE_CLIENT_ID`, `CALTERM_GOOGLE_CLIENT_SECRET` and `CALTERM_OUTLOOK_CLIENT_ID`.
-- Outlook needs a Microsoft Entra app with the delegated permissions `User.Read` and `Calendars.ReadWrite`, and its ID as `client_id` under `[outlook]`. This is untested.
+- Outlook has been tested with a personal Microsoft account: signing in, and listing, adding, editing and deleting single and repeating events. Work accounts, guests and Teams calls are untested. Personal accounts have no Teams calls.
 - Known shortcuts in the code are marked with a `ponytail:` comment that says what to do when they start to matter.

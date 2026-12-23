@@ -8,7 +8,7 @@ Your Google and Outlook calendars, in the terminal.
 
 See your month, week, day or agenda, and add, change or delete events without leaving the keyboard. Connect as many accounts as you like and see them together.
 
-> calterm is an early version for macOS. Google Calendar works; Outlook hasn't been tested with a real account yet.
+> calterm is an early version for macOS. Google Calendar works. Outlook is new and has been tested with a personal Microsoft account, but not with a work or school account.
 
 ## Install
 
@@ -33,11 +33,14 @@ calterm --demo
 
 ## Connect your calendar
 
-Sign in with Google. Your browser opens, and you choose which calendars to show:
+Sign in with Google or Microsoft. Your browser opens, and you choose which calendars to show:
 
 ```bash
 calterm account add google
+calterm account add outlook
 ```
+
+With a work or school Microsoft account, your administrator may have to approve calterm first.
 
 Run it again to add another account. Your sign-in is kept in the macOS Keychain.
 
@@ -54,6 +57,20 @@ Builds from source need a Google client of your own. With a release it's optiona
    [google]
    client_id = "..."
    client_secret = "..."
+   ```
+
+### Use your own Microsoft client
+
+Builds from source need this for Outlook. With a release it's optional:
+
+1. In the [Azure portal](https://portal.azure.com/#view/Microsoft_AAD_RegisteredApps/ApplicationsListBlade), register an app for **Any Entra ID Tenant + Personal Microsoft accounts**.
+2. Add the redirect URI `http://localhost` for the platform **Public client/native**.
+3. Under **API permissions**, add the delegated Microsoft Graph permissions `Calendars.ReadWrite` and `offline_access`. `User.Read` is already there.
+4. Copy the application (client) ID into `~/.config/calterm/config.toml`. There is no secret:
+
+   ```toml
+   [outlook]
+   client_id = "..."
    ```
 
 ## Use it
@@ -107,7 +124,7 @@ calterm event edit ID --time 14-15
 calterm event delete ID
 ```
 
-`ID` comes from `event list`. These commands act right away, without asking. Guests are only emailed if you add `--notify`, which Outlook requires for events with guests. See `calterm --help` for all options.
+`ID` comes from `event list`. These commands act right away, without asking. Guests are only emailed if you add `--notify`, which Outlook requires for events with guests. If Google and Outlook use the same address, write `google:you@example.com` or `outlook:you@example.com` to say which account you mean. See `calterm --help` for all options.
 
 ---
 

@@ -24,6 +24,11 @@ sealed class Outlook : Provider
     public override string Scope => "offline_access User.Read " + WriteScope;
     public override string WriteScope => "Calendars.ReadWrite";
     public override string RedirectHost => "localhost";
+    // Not prompt=consent: that asks again even when an administrator has already approved calterm for everyone.
+    public override string AuthExtras => "&prompt=select_account";
+
+    // The user's own client wins over the built-in one. There is no secret: Microsoft doesn't use one for desktop apps.
+    public override string ClientId(Config cfg) => base.ClientId(cfg) is { Length: > 0 } own ? own : Build.OutlookClientId;
 
     static string CalendarUrl(Cal cal) => $"{Api}/me/calendars/{Uri.EscapeDataString(cal.Id)}";
     static string EventUrl(string id) => $"{Api}/me/events/{Uri.EscapeDataString(id)}";
@@ -119,8 +124,17 @@ sealed class Outlook : Provider
         return new JsonObject { ["pattern"] = pattern, ["range"] = range };
     }
 
+    /// <summary>Personal accounts have no Teams calls, and Outlook would save the event without one and not say so.</summary>
+    static async Task CheckTeams(string token, Cal cal)
+    {
+        var json = await Rest.Get(CalendarUrl(cal) + "?$select=allowedOnlineMeetingProviders", token);
+        if (!Rest.Items(json, "allowedOnlineMeetingProviders").Any(p => p.GetString() == "teamsForBusiness"))
+            throw new InvalidOperationException("This Outlook calendar can't add Teams calls. Save the event without a video call.");
+    }
+
     public override async Task<string> Create(string token, Draft d, bool notify)
     {
+        if (d.Video) await CheckTeams(token, d.Cal);
         var body = Body(d, null, false);
         body["transactionId"] = d.Id; // a retry with the same id doesn't create a second event
         return Rest.Str(await Rest.Send(HttpMethod.Post, CalendarUrl(d.Cal) + "/events", token, body), "id");
@@ -129,6 +143,7 @@ sealed class Outlook : Provider
     public override async Task Update(string token, Ev old, Draft d, bool all, bool notify)
     {
         var url = EventUrl(all ? old.SeriesId : old.Id);
+        if (d.Video && old.Call == "") await CheckTeams(token, d.Cal);
         var body = Body(d, old, all);
         var moveSeries = all && Moved(old, d);
         if (moveSeries || GuestsChanged(old, d))

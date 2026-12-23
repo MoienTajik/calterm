@@ -28,8 +28,9 @@ jobs:
         env:
           CALTERM_GOOGLE_CLIENT_ID: ${{ secrets.CALTERM_GOOGLE_CLIENT_ID }}
           CALTERM_GOOGLE_CLIENT_SECRET: ${{ secrets.CALTERM_GOOGLE_CLIENT_SECRET }}
+          CALTERM_OUTLOOK_CLIENT_ID: ${{ secrets.CALTERM_OUTLOOK_CLIENT_ID }}
         run: |
-          : "${CALTERM_GOOGLE_CLIENT_ID:?secret is not set}" "${CALTERM_GOOGLE_CLIENT_SECRET:?secret is not set}"
+          : "${CALTERM_GOOGLE_CLIENT_ID:?secret is not set}" "${CALTERM_GOOGLE_CLIENT_SECRET:?secret is not set}" "${CALTERM_OUTLOOK_CLIENT_ID:?secret is not set}"
           mkdir out
           for rid in osx-arm64 osx-x64; do
             dotnet publish -c Release -r "$rid" -p:Version="${GITHUB_REF_NAME#v}" -o "dist/$rid"
@@ -39,7 +40,7 @@ jobs:
       - name: Check the build
         run: |
           test "$(dist/osx-arm64/calterm --version)" = "calterm ${GITHUB_REF_NAME#v}"
-          test "$(dist/osx-arm64/calterm --selftest | tail -1)" = "selftest ok, built-in Google client"
+          test "$(dist/osx-arm64/calterm --selftest | tail -1)" = "selftest ok, built-in Google client, built-in Outlook client"
           lipo dist/osx-x64/calterm -verify_arch x86_64
 
       - name: Checksums

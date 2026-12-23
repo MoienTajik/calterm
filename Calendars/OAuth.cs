@@ -37,7 +37,7 @@ static class OAuth
         var redirect = $"http://{p.RedirectHost}:{loopback.Port}/";
         var verifier = Base64Url(RandomNumberGenerator.GetBytes(48));
         var state = Base64Url(RandomNumberGenerator.GetBytes(16));
-        var url = p.AuthUrl + "?response_type=code&prompt=consent" + p.AuthExtras
+        var url = p.AuthUrl + "?response_type=code" + p.AuthExtras
             + "&client_id=" + Uri.EscapeDataString(p.ClientId(cfg))
             + "&redirect_uri=" + Uri.EscapeDataString(redirect)
             + "&scope=" + Uri.EscapeDataString(p.Scope)

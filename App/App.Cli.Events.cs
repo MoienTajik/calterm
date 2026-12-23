@@ -36,13 +36,8 @@ sealed partial class App
     /// <summary>The calendars meant by --calendar (name or id) and --account; all shown ones without --calendar.</summary>
     List<(Account A, Cal C)> Pick(Dictionary<string, string> opt)
     {
-        var from = accounts.AsEnumerable();
-        if (opt.TryGetValue("account", out var email))
-        {
-            from = accounts.Where(a => a.Email.Equals(email, StringComparison.OrdinalIgnoreCase)).ToList();
-            if (!from.Any()) throw new InvalidOperationException($"No account {email}. Connected: {string.Join(", ", accounts.Select(a => a.Email))}.");
-        }
         if (accounts.Count == 0) throw new InvalidOperationException("No accounts yet. Run calterm account add.");
+        var from = opt.TryGetValue("account", out var email) ? Named(email) : accounts;
         var cals = from.SelectMany(a => a.Cals.Select(c => (A: a, C: c))).ToList();
         if (!opt.TryGetValue("calendar", out var name)) return cals.Where(c => c.C.Shown).ToList();
         var found = cals.Where(c => c.C.Id == name || c.C.Name.Equals(name, StringComparison.OrdinalIgnoreCase)).ToList();
@@ -63,7 +58,7 @@ sealed partial class App
         var errors = new List<JsonObject>(); // the other accounts are still worth showing
         foreach (var group in cals.GroupBy(c => c.A))
             try { await foreach (var e in calendars.Events(group.Key, group.Select(c => c.C), from, to)) found.Add(e); }
-            catch (Exception e) { errors.Add(new JsonObject { ["account"] = group.Key.Email, ["error"] = Why(e) }); }
+            catch (Exception e) { errors.Add(new JsonObject { ["account"] = group.Key.Email, ["provider"] = group.Key.ProviderId, ["error"] = Why(e) }); }
         found = found.OrderBy(e => e.Start).ThenByDescending(e => e.AllDay).ToList();
         if (json)
             Console.WriteLine(ToText(new JsonObject
@@ -74,7 +69,7 @@ sealed partial class App
         else
         {
             foreach (var e in found) Console.WriteLine(Describe(e));
-            foreach (var e in errors) Console.Error.WriteLine($"{e["account"]}: {e["error"]}");
+            foreach (var e in errors) Console.Error.WriteLine($"{e["provider"]}:{e["account"]}: {e["error"]}");
         }
         return errors.Count > 0 ? 1 : 0;
     }
@@ -148,6 +143,9 @@ sealed partial class App
         var cals = Pick(opt);
         if (opt.TryGetValue("calendar", out var name) && cals.Count > 1)
             throw new UsageException($"Several calendars are named {name}. Add --account, or use the id from calterm account list -o json.");
+        // without this, the event would quietly go to whichever account was added first
+        if (opt.TryGetValue("account", out var email) && !opt.ContainsKey("calendar") && Named(email) is { Count: > 1 } same)
+            throw new UsageException(Several(email, same));
         var cal = cals.Find(c => c.C.Writable);
         if (cal.C == null)
         {
