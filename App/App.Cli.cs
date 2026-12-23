@@ -72,7 +72,7 @@ sealed partial class App
                 else opt[name] = eq >= 0 ? arg[(eq + 1)..]
                     : i + 1 < args.Length && !args[i + 1].StartsWith("--") ? args[++i] : throw new UsageException($"--{name} needs a value.");
             }
-            if (opt.Remove("version")) { Console.WriteLine("calterm 0.1.0"); return 0; }
+            if (opt.Remove("version")) { Console.WriteLine("calterm " + Build.Version); return 0; }
             if (opt.Remove("help")) { Console.Write(Help + $"\nSettings: {Paths.Config}\n"); return 0; }
             if (opt.Remove("selftest")) return Selftest();
             if (opt.Remove("output", out var format) && format is not ("json" or "text")) throw new UsageException($"Unknown output format: {format}. Use json or text.");

@@ -39,8 +39,8 @@ abstract class Provider
     protected virtual bool HasClientSecret => false;
 
     public string[] ConfigKeys => HasClientSecret ? [$"{Id}.client_id", $"{Id}.client_secret"] : [$"{Id}.client_id"];
-    public string ClientId(Config cfg) => Setting(cfg, "client_id");
-    public string ClientSecret(Config cfg) => HasClientSecret ? Setting(cfg, "client_secret") : "";
+    public virtual string ClientId(Config cfg) => Setting(cfg, "client_id");
+    public virtual string ClientSecret(Config cfg) => HasClientSecret ? Setting(cfg, "client_secret") : "";
 
     string Setting(Config cfg, string name)
         => Environment.GetEnvironmentVariable($"CALTERM_{Id}_{name}".ToUpperInvariant()) ?? cfg[$"{Id}.{name}"];

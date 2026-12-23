@@ -48,6 +48,13 @@ sealed partial class App
         Date("", null); Date("32", null); Date("0", null); Date("31 feb", null); Date("hello", null); Date("1 1 0001", null);
         Date("today", DateTime.Today.ToString("yyyy-MM-dd")); Date("Tomorrow", DateTime.Today.AddDays(1).ToString("yyyy-MM-dd"));
         Check(Parse.Date("fri", d) is { DayOfWeek: DayOfWeek.Friday } fri && fri >= DateTime.Today && fri < DateTime.Today.AddDays(7), "go to a weekday");
+        if (Environment.GetEnvironmentVariable("CALTERM_GOOGLE_CLIENT_ID") == null)
+        {
+            var (google, own) = (new Google(), new Config());
+            Check(google.ClientId(own) == Build.GoogleClientId && google.ClientSecret(own) == Build.GoogleClientSecret, "built-in client");
+            own.Put("google.client_id", "own");
+            Check(google.ClientId(own) == "own" && google.ClientSecret(own) != Build.GoogleClientSecret | Build.GoogleClientSecret == "", "own client");
+        }
         EventSelftest(Check, d);
         Check(Buf.Cells("🏐 Volleyball") == 13, "emoji is two cells");
         Check(Buf.Cells("👩🏻‍⚕️ Therapy") == 10, "joined emoji is two cells");
@@ -58,7 +65,7 @@ sealed partial class App
             if (view == "week") Week(b, WeekDays(sel)); else if (view == "agenda") Agenda(b); else Month(b);
             for (var y = 0; y < b.H; y++) Console.WriteLine(b.Row(y));
         }
-        Console.WriteLine("selftest ok");
+        Console.WriteLine("selftest ok" + (Build.GoogleClientId != "" && Build.GoogleClientSecret != "" ? ", built-in Google client" : ""));
         return 0;
     }
 

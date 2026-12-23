@@ -25,6 +25,10 @@ sealed class Google : Provider
     public override string AuthExtras => "&access_type=offline"; // without it there is no refresh token
     protected override bool HasClientSecret => true;
 
+    // The user's own client wins over the built-in one. The built-in secret is only used with the built-in ID.
+    public override string ClientId(Config cfg) => base.ClientId(cfg) is { Length: > 0 } own ? own : Build.GoogleClientId;
+    public override string ClientSecret(Config cfg) => base.ClientId(cfg) == "" ? Build.GoogleClientSecret : base.ClientSecret(cfg);
+
     static string EventsUrl(Cal cal) => $"{Api}/calendars/{Uri.EscapeDataString(cal.Id)}/events";
     static string EventUrl(Cal cal, string id) => $"{EventsUrl(cal)}/{Uri.EscapeDataString(id)}";
     static string WriteOptions(bool notify) => $"?conferenceDataVersion=1&sendUpdates={(notify ? "all" : "none")}";

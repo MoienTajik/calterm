@@ -1,0 +1,12 @@
+using System.Reflection;
+
+namespace Calterm;
+
+/// <summary>Values fixed when the binary was built.</summary>
+static class Build
+{
+    static readonly Assembly Asm = typeof(Build).Assembly;
+    public static string Version => Asm.GetCustomAttribute<AssemblyInformationalVersionAttribute>()!.InformationalVersion.Split('+')[0];
+    public static readonly string GoogleClientId = Meta("GoogleClientId"), GoogleClientSecret = Meta("GoogleClientSecret");
+    static string Meta(string key) => Asm.GetCustomAttributes<AssemblyMetadataAttribute>().FirstOrDefault(a => a.Key == key)?.Value ?? "";
+}
