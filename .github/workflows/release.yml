@@ -20,8 +20,9 @@ jobs:
     strategy:
       matrix:
         include:
-          - { name: osx-arm64, os: macos-latest }
-          - { name: osx-x64, os: macos-latest } # cross-compiled, so it isn't run here
+          # Apple silicon runners are often out of capacity. Intel ones build both, but can't run the arm64 build.
+          - { name: osx-arm64, os: macos-15-intel }
+          - { name: osx-x64, os: macos-15-intel }
           - { name: linux-x64, os: ubuntu-latest }
           - { name: linux-arm64, os: ubuntu-24.04-arm }
           - { name: win-x64, os: windows-latest }
@@ -68,7 +69,9 @@ jobs:
           mkdir out
           case $NAME in
             win-*) 7z a "out/calterm-$NAME.zip" ./dist/calterm.exe ;;
-            osx-*) lipo dist/calterm -verify_arch "$([ "$NAME" = osx-x64 ] && echo x86_64 || echo arm64)"; tar -czf "out/calterm-$NAME.tar.gz" -C dist calterm ;;
+            osx-*) lipo dist/calterm -verify_arch "$([ "$NAME" = osx-x64 ] && echo x86_64 || echo arm64)"
+                   codesign --verify dist/calterm # macOS doesn't run arm64 programs without a signature
+                   tar -czf "out/calterm-$NAME.tar.gz" -C dist calterm ;;
             *) tar -czf "out/calterm-$NAME.tar.gz" -C dist calterm ;;
           esac
 
@@ -97,7 +100,7 @@ jobs:
     needs: checksums
     strategy:
       matrix:
-        os: [macos-latest, ubuntu-latest, ubuntu-24.04-arm, windows-latest, windows-11-arm]
+        os: [macos-15-intel, ubuntu-latest, ubuntu-24.04-arm, windows-latest, windows-11-arm]
     runs-on: ${{ matrix.os }}
     timeout-minutes: 10
     env:
