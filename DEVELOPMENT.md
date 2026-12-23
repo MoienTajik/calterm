@@ -43,7 +43,7 @@ git tag v0.0.2
 git push origin v0.0.2
 ```
 
-The tag starts [`release.yml`](.github/workflows/release.yml). It builds for macOS, Linux and Windows, on x64 and arm64, installs the result with the install scripts, runs the self-check, and publishes a GitHub release with the archives and a `SHA256SUMS` file. Pull requests get the same checks without publishing. The Apple silicon build is only built there, not run, so run it on a Mac before you tag: `gh run download RUN_ID -n build-osx-arm64`. The version comes from the tag. A tag with a hyphen, like `v0.0.2-rc.1`, becomes a pre-release.
+The tag starts [`release.yml`](.github/workflows/release.yml). It builds for macOS, Linux and Windows, on x64 and arm64, installs the result with the install scripts, runs the self-check, and publishes a GitHub release with the archives and a `SHA256SUMS` file. Pull requests get the same checks without publishing. The Apple silicon build is only built there, not run, so run it on a Mac before you tag: `gh run download RUN_ID -n build-osx`. The version comes from the tag. A tag with a hyphen, like `v0.0.2-rc.1`, becomes a pre-release.
 
 Published releases are immutable: their files and tag can't be changed, and a tag name can't be used again. If a release is bad, publish a new version. To check a download against GitHub's signed record of the release:
 

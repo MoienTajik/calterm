@@ -20,9 +20,9 @@ jobs:
     strategy:
       matrix:
         include:
-          # Apple silicon runners are often out of capacity. Intel ones build both, but can't run the arm64 build.
-          - { name: osx-arm64, os: macos-15-intel }
-          - { name: osx-x64, os: macos-15-intel }
+          # Mac runners are often out of capacity, most of all Apple silicon ones, so everything for the Mac
+          # happens in this one job. It can't run the arm64 build.
+          - { name: osx, builds: osx-arm64 osx-x64, os: macos-15-intel }
           - { name: linux-x64, os: ubuntu-latest }
           - { name: linux-arm64, os: ubuntu-24.04-arm }
           - { name: win-x64, os: windows-latest }
@@ -31,6 +31,7 @@ jobs:
     timeout-minutes: 30
     env:
       NAME: ${{ matrix.name }}
+      BUILDS: ${{ matrix.builds }}
       CALTERM_GOOGLE_CLIENT_ID: ${{ secrets.CALTERM_GOOGLE_CLIENT_ID }}
       CALTERM_GOOGLE_CLIENT_SECRET: ${{ secrets.CALTERM_GOOGLE_CLIENT_SECRET }}
       CALTERM_OUTLOOK_CLIENT_ID: ${{ secrets.CALTERM_OUTLOOK_CLIENT_ID }}
@@ -55,7 +56,9 @@ jobs:
         if: runner.os != 'Linux'
         run: |
           version=${TAG#v}
-          dotnet publish -c Release -r "$NAME" -p:Version="${version:-0.0.0-test}" -o dist
+          for rid in ${BUILDS:-$NAME}; do
+            dotnet publish -c Release -r "$rid" -p:Version="${version:-0.0.0-test}" -o "dist/$rid"
+          done
 
       - name: Build (Linux)
         if: runner.os == 'Linux'
@@ -68,12 +71,27 @@ jobs:
         run: |
           mkdir out
           case $NAME in
-            win-*) 7z a "out/calterm-$NAME.zip" ./dist/calterm.exe ;;
-            osx-*) lipo dist/calterm -verify_arch "$([ "$NAME" = osx-x64 ] && echo x86_64 || echo arm64)"
-                   codesign --verify dist/calterm # macOS doesn't run arm64 programs without a signature
-                   tar -czf "out/calterm-$NAME.tar.gz" -C dist calterm ;;
-            *) tar -czf "out/calterm-$NAME.tar.gz" -C dist calterm ;;
+            win-*) 7z a "out/calterm-$NAME.zip" "./dist/$NAME/calterm.exe" ;;
+            linux-*) tar -czf "out/calterm-$NAME.tar.gz" -C dist calterm ;;
+            osx)
+              lipo dist/osx-arm64/calterm -verify_arch arm64
+              lipo dist/osx-x64/calterm -verify_arch x86_64
+              for rid in $BUILDS; do
+                codesign --verify "dist/$rid/calterm" # macOS doesn't run arm64 programs without a signature
+                tar -czf "out/calterm-$rid.tar.gz" -C "dist/$rid" calterm
+              done ;;
           esac
+
+      - name: Install and check (macOS)
+        if: runner.os == 'macOS'
+        run: |
+          cp -R out served
+          (cd served && shasum -a 256 calterm-* > SHA256SUMS)
+          python3 -m http.server 8765 --bind 127.0.0.1 --directory served & sleep 3
+          export CALTERM_DOWNLOAD=http://127.0.0.1:8765
+          sh docs/install.sh
+          sh docs/install.sh # again, as an update
+          sh .github/check.sh "$HOME/.local/bin/calterm"
 
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
@@ -96,11 +114,11 @@ jobs:
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with: { name: release, path: out/ }
 
-  install: # what people get, installed the way they do it
+  install: # what people get, installed the way they do it; the Mac does this in its build job
     needs: checksums
     strategy:
       matrix:
-        os: [macos-15-intel, ubuntu-latest, ubuntu-24.04-arm, windows-latest, windows-11-arm]
+        os: [ubuntu-latest, ubuntu-24.04-arm, windows-latest, windows-11-arm]
     runs-on: ${{ matrix.os }}
     timeout-minutes: 10
     env:
@@ -111,7 +129,7 @@ jobs:
       - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with: { name: release, path: out }
 
-      - name: Install on macOS or Linux
+      - name: Install on Linux
         if: runner.os != 'Windows'
         run: |
           python3 -m http.server 8765 --bind 127.0.0.1 --directory out & sleep 3
@@ -134,15 +152,7 @@ jobs:
           "CALTERM=$env:LOCALAPPDATA\Programs\calterm\calterm.exe" | Out-File $env:GITHUB_ENV -Append -Encoding utf8
 
       - name: Check it
-        run: |
-          "$CALTERM" --demo event list
-          "$CALTERM" --selftest
-          result=$("$CALTERM" --selftest | tail -1 | tr -d '\r')
-          version=$("$CALTERM" --version | tr -d '\r')
-          if [ -n "$TAG" ]; then
-            test "$result" = "selftest ok, built-in Google client, built-in Outlook client"
-            test "$version" = "calterm ${TAG#v}"
-          fi
+        run: sh .github/check.sh "$CALTERM"
 
   publish:
     if: github.ref_type == 'tag'
