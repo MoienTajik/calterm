@@ -22,10 +22,6 @@ On Windows, in PowerShell:
 irm https://moien.dev/calterm/install.ps1 | iex
 ```
 
-It finds the right version for your computer, checks the download, and adds calterm to your `PATH`. It doesn't need `sudo` or an administrator. Run it again to update.
-
-You can read the scripts first ([install.sh](docs/install.sh), [install.ps1](docs/install.ps1)), download a file from the [latest release](https://github.com/MoienTajik/calterm/releases/latest) yourself, or [build it from source](DEVELOPMENT.md#build).
-
 To uninstall, delete `~/.local/bin/calterm`, or `%LOCALAPPDATA%\Programs\calterm` on Windows. Your settings are in `~/.config/calterm`.
 
 Then have a look around with sample data. No account needed:
