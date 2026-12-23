@@ -1,4 +1,5 @@
 using System.Diagnostics;
+using System.Reflection;
 using System.Text;
 using System.Text.Json.Nodes;
 using Spectre.Console;
@@ -40,6 +41,15 @@ static class Paths
     public static readonly string Dir = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.UserProfile), ".config", "calterm");
     public static string Config => Path.Combine(Dir, "config.toml");
     public static string Accounts => Path.Combine(Dir, "accounts.json");
+}
+
+/// <summary>Values fixed when the binary was built.</summary>
+static class Build
+{
+    static readonly Assembly Asm = typeof(Build).Assembly;
+    public static string Version => Asm.GetCustomAttribute<AssemblyInformationalVersionAttribute>()!.InformationalVersion.Split('+')[0];
+    public static readonly string GoogleClientId = Meta("GoogleClientId"), GoogleClientSecret = Meta("GoogleClientSecret");
+    static string Meta(string key) => Asm.GetCustomAttributes<AssemblyMetadataAttribute>().FirstOrDefault(a => a.Key == key)?.Value ?? "";
 }
 
 /// <summary>Flat TOML subset: [section] headers and key = value lines. Keys are addressed as "section.key".</summary>

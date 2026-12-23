@@ -233,8 +233,11 @@ sealed class Google : Provider
     public override string Scope => "openid email https://www.googleapis.com/auth/calendar.calendarlist.readonly " + WriteScope;
     public override string WriteScope => "https://www.googleapis.com/auth/calendar.events";
     public override string RedirectHost => "127.0.0.1";
-    public override string ClientId(Config c) => Environment.GetEnvironmentVariable("CALTERM_GOOGLE_CLIENT_ID") ?? c["google.client_id"];
-    public override string ClientSecret(Config c) => Environment.GetEnvironmentVariable("CALTERM_GOOGLE_CLIENT_SECRET") ?? c["google.client_secret"];
+    // The user's own client wins over the built-in one. The built-in secret is only used with the built-in ID.
+    static string OwnId(Config c) => Environment.GetEnvironmentVariable("CALTERM_GOOGLE_CLIENT_ID") ?? c["google.client_id"];
+    public override string ClientId(Config c) => OwnId(c) is { Length: > 0 } id ? id : Build.GoogleClientId;
+    public override string ClientSecret(Config c) => OwnId(c) == "" ? Build.GoogleClientSecret
+        : Environment.GetEnvironmentVariable("CALTERM_GOOGLE_CLIENT_SECRET") ?? c["google.client_secret"];
 
     const string Api = "https://www.googleapis.com/calendar/v3";
 

@@ -1,0 +1,54 @@
+name: Release
+
+on:
+  push:
+    tags: ["v*"]
+
+permissions:
+  contents: write # to create the release
+
+jobs:
+  release:
+    runs-on: macos-latest # Apple silicon; also cross-compiles for Intel
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+
+      - name: Check that the tag is on main
+        run: git merge-base --is-ancestor "$GITHUB_SHA" origin/main || { echo "::error::$GITHUB_REF_NAME is not on main"; exit 1; }
+
+      - uses: actions/setup-dotnet@0f4a354dd5547a28c70b7853dbd95d5b67886e73 # v6.1.0
+        with:
+          dotnet-version: 11.0.x
+
+      - name: Build
+        env:
+          CALTERM_GOOGLE_CLIENT_ID: ${{ secrets.CALTERM_GOOGLE_CLIENT_ID }}
+          CALTERM_GOOGLE_CLIENT_SECRET: ${{ secrets.CALTERM_GOOGLE_CLIENT_SECRET }}
+        run: |
+          : "${CALTERM_GOOGLE_CLIENT_ID:?secret is not set}" "${CALTERM_GOOGLE_CLIENT_SECRET:?secret is not set}"
+          mkdir out
+          for rid in osx-arm64 osx-x64; do
+            dotnet publish -c Release -r "$rid" -p:Version="${GITHUB_REF_NAME#v}" -o "dist/$rid"
+            tar -czf "out/calterm-$GITHUB_REF_NAME-$rid.tar.gz" -C "dist/$rid" calterm
+          done
+
+      - name: Check the build
+        run: |
+          test "$(dist/osx-arm64/calterm --version)" = "calterm ${GITHUB_REF_NAME#v}"
+          test "$(dist/osx-arm64/calterm --selftest | tail -1)" = "selftest ok, built-in Google client"
+          lipo dist/osx-x64/calterm -verify_arch x86_64
+
+      - name: Checksums
+        working-directory: out
+        run: shasum -a 256 calterm-*.tar.gz | tee SHA256SUMS
+
+      - name: Publish
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          [[ "$GITHUB_REF_NAME" == *-* ]] && prerelease=true || prerelease=false
+          gh release create "$GITHUB_REF_NAME" out/* --repo "$GITHUB_REPOSITORY" --verify-tag --generate-notes --prerelease="$prerelease"

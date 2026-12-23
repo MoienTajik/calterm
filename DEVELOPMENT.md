@@ -28,6 +28,25 @@ sudo ln -sf "$PWD/dist/calterm" /usr/local/bin/calterm
 
 Neither touches a real calendar. `--demo` works with the `event` and `account list` commands too.
 
+## Branches and releases
+
+`main` is the only long-lived branch. Commit to it directly or through short-lived branches, and keep it working. Releases are tags on `main`:
+
+```bash
+git tag v0.0.2
+git push origin v0.0.2
+```
+
+The tag starts [`release.yml`](.github/workflows/release.yml). It builds for Apple silicon and Intel, runs the self-check, and publishes a GitHub release with both archives and a `SHA256SUMS` file. The version comes from the tag. A tag with a hyphen, like `v0.0.2-rc.1`, becomes a pre-release.
+
+Published releases are immutable: their files and tag can't be changed, and a tag name can't be used again. If a release is bad, publish a new version. To check a download against GitHub's signed record of the release:
+
+```bash
+gh release verify-asset v0.0.2 calterm-v0.0.2-osx-arm64.tar.gz
+```
+
+The build puts the Google client into the binary from the repository secrets `CALTERM_GOOGLE_CLIENT_ID` and `CALTERM_GOOGLE_CLIENT_SECRET`. That keeps it out of the source, but anyone with the binary can read it. Google expects this for desktop apps, so never add a secret here that has to stay private.
+
 ## Where things are
 
 | File | |

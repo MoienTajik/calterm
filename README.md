@@ -12,7 +12,18 @@ See your month, week, day or agenda, and add, change or delete events without le
 
 ## Install
 
-A Homebrew package is planned. Until then, [build it from source](DEVELOPMENT.md#build), which takes a few commands.
+Download the file for your Mac from the [latest release](https://github.com/MoienTajik/calterm/releases/latest): `osx-arm64` for Apple silicon, `osx-x64` for Intel. Get `SHA256SUMS` too, and check that the download is intact before you unpack it:
+
+```bash
+shasum -a 256 --check --ignore-missing SHA256SUMS
+tar -xzf calterm-*.tar.gz
+sudo mkdir -p /usr/local/bin
+sudo mv calterm /usr/local/bin/
+```
+
+The first command should print `OK`. If macOS won't open calterm because it can't verify the developer, run `xattr -d com.apple.quarantine /usr/local/bin/calterm`.
+
+A Homebrew package is planned. You can also [build it from source](DEVELOPMENT.md#build).
 
 Then have a look around with sample data. No account needed:
 
@@ -22,7 +33,17 @@ calterm --demo
 
 ## Connect your calendar
 
-For now, calterm needs a Google client of your own. You set it up once, and it's free:
+Sign in with Google. Your browser opens, and you choose which calendars to show:
+
+```bash
+calterm account add google
+```
+
+Run it again to add another account. Your sign-in is kept in the macOS Keychain.
+
+### Use your own Google client
+
+Builds from source need a Google client of your own. With a release it's optional. You set it up once, and it's free:
 
 1. In the [Google Cloud console](https://console.cloud.google.com), create a project and enable the **Google Calendar API**.
 2. Set up the OAuth consent screen and add your own email as a test user.
@@ -34,14 +55,6 @@ For now, calterm needs a Google client of your own. You set it up once, and it's
    client_id = "..."
    client_secret = "..."
    ```
-
-Then sign in. Your browser opens, and you choose which calendars to show:
-
-```bash
-calterm account add google
-```
-
-Run it again to add another account. Your sign-in is kept in the macOS Keychain.
 
 ## Use it
 
