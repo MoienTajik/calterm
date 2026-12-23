@@ -77,8 +77,8 @@ jobs:
             osx)
               lipo dist/osx-arm64/calterm -verify_arch arm64
               lipo dist/osx-x64/calterm -verify_arch x86_64
+              codesign --verify dist/osx-arm64/calterm # macOS doesn't run arm64 programs without a signature
               for rid in $BUILDS; do
-                codesign --verify "dist/$rid/calterm" # macOS doesn't run arm64 programs without a signature
                 tar -czf "out/calterm-$rid.tar.gz" -C "dist/$rid" calterm
               done ;;
           esac
