@@ -35,7 +35,7 @@ sealed partial class App
     void ToggleCalendar(Cal c)
     {
         c.Shown = !c.Shown;
-        if (!demo) Store.Save(accounts);
+        if (!demo && AccountOf(c) is { } a) Store.Update(a);
         events = events.Where(e => e.Cal.Shown).ToList();
         if (c.Shown) Sync(force: true);
     }
@@ -46,7 +46,7 @@ sealed partial class App
     {
         Secrets.Delete(a.Key);
         accounts.Remove(a);
-        Store.Save(accounts);
+        Store.Remove(a);
         events = events.Where(e => !a.Cals.Contains(e.Cal)).ToList();
     }
 
@@ -118,7 +118,7 @@ sealed partial class App
 
         OAuth.Remember(account, token);
         if (known != null) accounts[accounts.IndexOf(known)] = account; else accounts.Add(account);
-        Store.Save(accounts);
+        Store.Put(account);
         Sync(force: true);
         AnsiConsole.MarkupLineInterpolated($"\n[#7fd99a]Connected {email}.[/]");
     }

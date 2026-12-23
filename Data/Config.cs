@@ -20,7 +20,15 @@ class Config
     public bool Bool(string key) => this[key] == "true";
 
     public void Put(string key, string value) => _v[key] = value; // without saving
-    public void Set(string key, string value) { _v[key] = value; Save(); }
+    
+    /// <summary>Changes one setting in the file and leaves the others as they are there, also if they were edited meanwhile.</summary>
+    public void Set(string key, string value)
+    {
+        _v[key] = value;
+        var now = Load();
+        now._v[key] = value;
+        now.Save();
+    }
 
     public static Config Load(string? path = null)
     {

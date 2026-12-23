@@ -9,13 +9,15 @@ static class Secrets
 {
     static string FilePath(string key) => Path.Combine(Paths.Dir, "tokens", Convert.ToHexString(Encoding.UTF8.GetBytes(key)));
 
-    // ponytail: uses the `security` CLI, so the token is briefly visible in the process list
-    // of this user. Switch to SecItemAdd via P/Invoke before a public release.
-    static (int Code, string Out) Security(params string[] args)
+    // Through the `security` tool on purpose: the Keychain ties an item to the program that saved it, so calling
+    // it directly would make macOS ask for permission again after every calterm update.
+    static (int Code, string Out) Security(string[] args, string? input = null)
     {
-        var psi = new ProcessStartInfo("/usr/bin/security") { RedirectStandardOutput = true, RedirectStandardError = true };
+        var psi = new ProcessStartInfo("/usr/bin/security") { RedirectStandardInput = true, RedirectStandardOutput = true, RedirectStandardError = true };
         foreach (var a in args) psi.ArgumentList.Add(a);
         using var p = Process.Start(psi)!;
+        p.StandardInput.Write(input);
+        p.StandardInput.Close();
         var o = p.StandardOutput.ReadToEnd();
         p.WaitForExit();
         return (p.ExitCode, o.Trim());
@@ -25,7 +27,11 @@ static class Secrets
     {
         if (OperatingSystem.IsMacOS())
         {
-            if (Security("add-generic-password", "-U", "-s", "calterm", "-a", key, "-w", secret).Code != 0)
+            // Over stdin, because other programs can see arguments. One line is one command of at most 4096 characters.
+            // ponytail: a longer token is refused; split it over several items if a provider ever sends one.
+            var line = $"add-generic-password -U -s calterm -a \"{key}\" -w \"{secret}\"\n";
+            var safe = line.Length < 4000 && !(key + secret).Any(c => c is '"' or '\\' || char.IsControl(c));
+            if (!safe || Security(["-i"], line).Code != 0 || Get(key) != secret)
                 throw new InvalidOperationException("Could not save the token to the Keychain.");
             return;
         }
@@ -45,7 +51,7 @@ static class Secrets
     {
         if (OperatingSystem.IsMacOS())
         {
-            var (code, o) = Security("find-generic-password", "-s", "calterm", "-a", key, "-w");
+            var (code, o) = Security(["find-generic-password", "-s", "calterm", "-a", key, "-w"]);
             return code == 0 ? o : null;
         }
         if (!File.Exists(FilePath(key))) return null;
@@ -56,7 +62,7 @@ static class Secrets
 
     public static void Delete(string key)
     {
-        if (OperatingSystem.IsMacOS()) Security("delete-generic-password", "-s", "calterm", "-a", key);
+        if (OperatingSystem.IsMacOS()) Security(["delete-generic-password", "-s", "calterm", "-a", key]);
         else File.Delete(FilePath(key));
     }
 }
