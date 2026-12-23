@@ -49,7 +49,7 @@ sealed class Outlook : Provider
         catch (HttpRequestException e) when (e.StatusCode is HttpStatusCode.Unauthorized or HttpStatusCode.NotFound)
         {
             // Microsoft's answer when the sign-in is fine but there is no mailbox, as with a work account without a license for one
-            throw new InvalidOperationException("This account doesn't seem to have an Outlook calendar. A work or school account needs a Microsoft 365 license that includes Outlook.", e);
+            throw new InvalidOperationException("This account doesn't seem to have an Outlook calendar. A work or school account needs a Microsoft 365 license that includes Outlook, and a new mailbox can take a few hours to be ready.", e);
         }
         return json.GetProperty("value").EnumerateArray().Select(i => new Cal
         {
