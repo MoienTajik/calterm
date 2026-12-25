@@ -93,6 +93,7 @@ jobs:
           export CALTERM_DOWNLOAD=http://127.0.0.1:8765
           sh docs/install.sh
           sh docs/install.sh # again, as an update
+          "$HOME/.local/bin/calterm" update
           sh .github/check.sh "$HOME/.local/bin/calterm"
 
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
@@ -138,6 +139,7 @@ jobs:
           python3 -m http.server 8765 --bind 127.0.0.1 --directory out & sleep 3
           sh docs/install.sh
           sh docs/install.sh # again, as an update
+          "$HOME/.local/bin/calterm" update
           echo "CALTERM=$HOME/.local/bin/calterm" >> "$GITHUB_ENV"
 
       - name: Install on Windows
@@ -150,6 +152,8 @@ jobs:
           Start-Sleep 5
           Get-Content -Raw docs/install.ps1 | Invoke-Expression
           Get-Content -Raw docs/install.ps1 | Invoke-Expression # again, as an update
+          & "$env:LOCALAPPDATA\Programs\calterm\calterm.exe" update
+          if ($LASTEXITCODE -ne 0) { throw 'calterm update failed' }
           Stop-Process $server
           if ((Get-ItemProperty HKCU:\Environment).Path -notlike '*Programs\calterm*') { throw 'not on PATH' }
           "CALTERM=$env:LOCALAPPDATA\Programs\calterm\calterm.exe" | Out-File $env:GITHUB_ENV -Append -Encoding utf8

@@ -22,7 +22,7 @@ On Windows, in PowerShell:
 irm https://moien.dev/calterm/install.ps1 | iex
 ```
 
-To update, run the same command again.
+calterm tells you when there is a new version. To install it, run `calterm update`. Versions up to 0.0.7 can't do that yet: run the install command again once.
 
 To uninstall, first remove each account with `calterm account remove you@example.com`, so that your sign-ins are deleted too. Then delete `~/.local/bin/calterm`, or `%LOCALAPPDATA%\Programs\calterm` on Windows, and your settings in `~/.config/calterm`.
 
@@ -119,7 +119,7 @@ When you reply to an invitation, the organizer is told. Events you declined are 
 
 **Make it yours**
 
-Press `,` for settings: theme, default view, first day of the week, 12 or 24-hour time, week numbers, weekends and more. Your accounts are there too, where you can hide single calendars.
+Press `,` for settings: theme, default view, first day of the week, 12 or 24-hour time, week numbers, weekends, update checks and more. Your accounts are there too, where you can hide single calendars.
 
 ## Scripts and AI agents
 

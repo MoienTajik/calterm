@@ -86,6 +86,10 @@ sealed partial class App
             if (s == screen) b.Put(x, 0, $" {name} ", Ink, Acc, true);
             else b.Put(x + 1, 0, name, Dim);
         }
+
+        if (UpdateNotice is not { } v) return;
+        string[] texts = [$"{v} is out, run: calterm update", $"{v} is out"];
+        if (texts.FirstOrDefault(t => titleEnd + 3 + t.Length < x) is { } text) b.Put(titleEnd + 3, 0, text, Org);
     }
 
     void GotoPrompt(Buf b, string typed)

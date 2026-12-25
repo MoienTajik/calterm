@@ -22,6 +22,7 @@ sealed partial class App
         calterm account list
         calterm account add          [google|outlook]
         calterm account remove EMAIL
+        calterm update               install the newest version
 
         -o json    print one line of JSON. Errors are {"error":"..."} on stderr. Exit code: 0 ok, 1 failed, 2 wrong usage.
 
@@ -46,7 +47,7 @@ sealed partial class App
         ["event create"] = ["title=", "date=", "time=", "calendar=", "account=", "repeat=", "guests=", "video", "where=", "notes=", "notify"],
         ["event edit"] = ["title=", "date=", "time=", "guests=", "video", "where=", "notes=", "all", "notify"],
         ["event delete"] = ["all", "notify"], ["event reply"] = ["all"],
-        ["account list"] = [], ["account add"] = [], ["account remove"] = [],
+        ["account list"] = [], ["account add"] = [], ["account remove"] = [], ["update"] = [],
     };
 
     sealed class UsageException(string message) : Exception(message);
@@ -99,15 +100,16 @@ sealed partial class App
             Open();
             return null;
         }
-        var command = string.Join(" ", words.Take(2));
+        var command = string.Join(" ", words.Take(words[0] == "update" ? 1 : 2));
         if (!Commands.TryGetValue(command, out var allowed)) throw new UsageException($"Unknown command: {command}. See calterm --help");
         if (opt.Keys.FirstOrDefault(k => !allowed.Contains(k) && !allowed.Contains(k + "=")) is { } bad)
             throw new UsageException($"calterm {command} has no option --{bad}. See calterm --help");
-        var wants = command is "event edit" or "event delete" or "account remove" ? 3 : 2;
+        var wants = command is "event edit" or "event delete" or "account remove" ? 3 : command == "update" ? 1 : 2;
         if (command == "event reply" && (wants = 4) > words.Count) throw new UsageException("calterm event reply needs an event id and yes, maybe or no.");
         if (words.Count < wants) throw new UsageException($"calterm {command} needs {(command == "account remove" ? "an email address" : "an event id")}.");
         if (words.Count > wants + (command == "account add" ? 1 : 0)) throw new UsageException($"Unexpected: {words[^1]}. Put text with spaces in quotes.");
 
+        if (command == "update") return Update(json).GetAwaiter().GetResult();
         Open();
         var target = words.ElementAtOrDefault(2);
         return command switch
@@ -121,6 +123,20 @@ sealed partial class App
             "account remove" => RemoveAccountCommand(target!, json),
             _ => ListAccounts(json),
         };
+    }
+
+    static async Task<int> Update(bool json)
+    {
+        if (json) throw new UsageException("calterm update has no JSON output.");
+        string? version = null;
+        // the install scripts read this too: install what is there, whatever its version
+        if (string.IsNullOrEmpty(Environment.GetEnvironmentVariable("CALTERM_DOWNLOAD")))
+        {
+            if (!Build.IsRelease) throw new InvalidOperationException("This calterm was built from source. Build it again to update it.");
+            version = await Updates.Newer(now: true);
+            if (version == null) { Console.WriteLine($"calterm {Build.Version} is the newest version."); return 0; }
+        }
+        return await Updates.Install(version);
     }
 
     static string Why(Exception e) => e is TaskCanceledException ? "No answer in time." : e.Message;

@@ -47,6 +47,15 @@ static class Rest
         return JsonDocument.Parse(await res.Content.ReadAsStringAsync()).RootElement;
     }
 
+    public static Task<string> Text(string url) => Http.GetStringAsync(url);
+
+    /// <summary>The address that a page sends the browser on to.</summary>
+    public static async Task<string> LandsOn(string url)
+    {
+        using var res = await Http.SendAsync(new HttpRequestMessage(HttpMethod.Head, url));
+        return res.EnsureSuccessStatusCode().RequestMessage!.RequestUri!.AbsolutePath;
+    }
+
     static bool IsGone(HttpRequestException e) => e.StatusCode is HttpStatusCode.NotFound or HttpStatusCode.Gone;
 
     static string Reason(string body)

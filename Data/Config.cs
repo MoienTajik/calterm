@@ -9,7 +9,7 @@ class Config
     [
         ("general.default_view", "month"), ("general.theme", "system"), ("general.week_start", "monday"), ("general.month_start_day", "1"),
         ("general.time_format", "24h"), ("general.week_numbers", "false"), ("general.weekends", "true"), ("general.sidebar", "true"),
-        ("general.day_start_hour", "7"), ("general.sync_minutes", "5"),
+        ("general.day_start_hour", "7"), ("general.sync_minutes", "5"), ("general.update_check", "true"),
         .. Provider.All.SelectMany(p => p.ConfigKeys).Select(key => (key, "")),
     ];
 

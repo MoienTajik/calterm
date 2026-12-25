@@ -75,4 +75,5 @@ Code outside `Google.cs` and `Outlook.cs` never checks which service an account 
 - The install scripts are `docs/install.sh` and `docs/install.ps1`. They are live as soon as they are on `main`, and download the latest release by file name, so keep the names of the archives. The Linux binary includes OpenSSL: a security fix there needs a new release.
 - Client IDs can also come from `CALTERM_GOOGLE_CLIENT_ID`, `CALTERM_GOOGLE_CLIENT_SECRET` and `CALTERM_OUTLOOK_CLIENT_ID`.
 - Outlook has been tested with a personal Microsoft account: signing in, and listing, adding, editing and deleting single and repeating events. The same works with a work account, and so do inviting guests and Teams calls. Personal accounts have no Teams calls. Replying to an invitation has been tested on Google and on a personal Outlook account. Outlook takes an event off the calendar when you decline it.
+- `calterm update` runs the install script from the website. Set `CALTERM_DOWNLOAD` to try it with other archives. Builds from source don't look for updates.
 - Known shortcuts in the code are marked with a `ponytail:` comment that says what to do when they start to matter.

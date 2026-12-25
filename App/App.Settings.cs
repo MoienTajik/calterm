@@ -20,6 +20,7 @@ sealed partial class App
         ("general.sidebar", "Sidebar", new[] { "true", "false" }, "Your calendars on the left. Press b in a calendar view to toggle it."),
         ("general.day_start_hour", "Week/day view opens at", Enumerable.Range(0, 13).Select(i => i.ToString()).ToArray(), "Hour at the top of the week and day views. Scroll up for earlier."),
         ("general.sync_minutes", "Sync every (minutes)", new[] { "1", "5", "15", "30" }, ""),
+        ("general.update_check", "Check for updates", new[] { "true", "false" }, "Asks GitHub once a day for the newest version. Nothing is installed by itself."),
     };
 
     void SettingsKey(ConsoleKeyInfo k)

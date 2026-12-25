@@ -25,6 +25,8 @@ sealed partial class App
     volatile bool dirty;
     DateTime themeChecked;
     bool osLight;
+    DateTime updateChecked;
+    string? newVersion; // set when there is a newer calterm
 
     Screen screen, calScreen, back; // back: where esc returns to from the agenda
     DateTime sel = DateTime.Today;
@@ -46,6 +48,7 @@ sealed partial class App
         // caught, because without a catch .NET ends the program before the terminal is put back as it was
         try { AnsiConsole.AlternateScreen(Loop); }
         catch (Exception e) { Console.Error.WriteLine("calterm stopped: " + e); return 1; }
+        if (UpdateNotice is { } v) Console.WriteLine($"calterm {v} is out. To update, run: calterm update");
         return 0;
     }
 
@@ -68,6 +71,7 @@ sealed partial class App
             {
                 while (ready.TryDequeue(out var act)) act();
                 if (NeedsSync()) Sync();
+                if (DateTime.Now - updateChecked > TimeSpan.FromDays(1)) CheckForUpdate();
                 if (size != WindowSize()) { size = WindowSize(); Console.Out.Write("\x1b[2J"); }
                 if (DateTime.Now - themeChecked > TimeSpan.FromSeconds(9)) { osLight = OsIsLight(); themeChecked = DateTime.Now; }
                 Apply(cfg["general.theme"], osLight);
@@ -136,6 +140,19 @@ sealed partial class App
                 syncing = false;
             });
             dirty = true;
+        });
+    }
+
+    string? UpdateNotice => cfg.Bool("general.update_check") ? newVersion : null;
+
+    void CheckForUpdate()
+    {
+        if (demo || !Build.IsRelease || !cfg.Bool("general.update_check")) return;
+        updateChecked = DateTime.Now;
+        Task.Run(async () =>
+        {
+            try { if (await Updates.Newer() is { } v) { ready.Enqueue(() => newVersion = v); dirty = true; } }
+            catch { /* offline, for example: it isn't worth a message */ }
         });
     }
 

@@ -18,6 +18,7 @@ sealed partial class App
         Check(Period(d, 25) == (new DateTime(2026, 11, 25), new DateTime(2026, 12, 25)), "custom month, before start day");
         Check(Period(d, 23) == (new DateTime(2026, 12, 23), new DateTime(2027, 1, 23)), "custom month, on start day");
 
+        Check(Updates.IsNewer("0.0.10", "0.0.9") && !Updates.IsNewer("0.0.9", "0.0.9") && !Updates.IsNewer("0.0.9", "0.1.0-rc.1") && !Updates.IsNewer("<html>", "0.0.9"), "newer version");
         var path = Path.Combine(Path.GetTempPath(), $"calterm-selftest-{Environment.ProcessId}.toml");
         File.WriteAllText(path, "# comment\n[general]\nweek_start = \"sunday\"\nmonth_start_day = 15\nweekends = false\n");
         var c = Config.Load(path);
