@@ -129,4 +129,4 @@ calterm event delete ID
 
 calterm has no server: your calendar data stays between your computer and Google or Microsoft. See the [privacy policy](https://moien.dev/calterm/privacy.html).
 
-Want to work on calterm itself? See [DEVELOPMENT.md](DEVELOPMENT.md).
+Want to work on calterm itself? See [DEVELOPMENT.md](DEVELOPMENT.md). calterm is open source under the [MIT license](LICENSE).
