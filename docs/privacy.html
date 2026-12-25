@@ -49,6 +49,14 @@ ul{padding-left:20px}.doc h2{margin-top:40px}
 <li>Your settings, email address and calendar names are in <code>~/.config/calterm</code>.</li>
 <li>Events are only held in memory while calterm is running.</li>
 </ul>
+<h2>How your data is protected</h2>
+<ul>
+<li><strong>In transit:</strong> calterm connects to Google and Microsoft only over HTTPS, so your data is encrypted on the way.</li>
+<li><strong>Sign-in:</strong> you sign in on Google's or Microsoft's own page in your browser. calterm never sees your password. The sign-in uses OAuth 2.0 with PKCE, which protects it from being intercepted.</li>
+<li><strong>Stored sign-in tokens:</strong> on macOS, the token is in the Keychain, which encrypts it. On Windows, it is in a file encrypted for your Windows user (DPAPI). On Linux, it is in a file that only your user can read and write (permissions 0600). Short-lived access tokens are only held in memory.</li>
+<li><strong>Calendar events:</strong> calterm holds them in memory while it runs and does not save them to disk.</li>
+<li><strong>Access:</strong> calterm has no server, so its developer cannot see your data or tokens.</li>
+</ul>
 <h2>Google user data</h2>
 <p>calterm's use and transfer of information received from Google APIs to any other app will adhere to the <a href="https://developers.google.com/terms/api-services-user-data-policy">Google API Services User Data Policy</a>, including the Limited Use requirements. calterm doesn't sell your data, use it for advertising, or use it to train AI models.</p>
 <h2>Removing your data</h2>
