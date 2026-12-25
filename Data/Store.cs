@@ -13,6 +13,15 @@ static class Store
     public static void Put(Account a) => Change(list => { if (!Replace(list, a)) list.Add(a); });
     /// <summary>Saves changes to an account, unless another calterm has removed it.</summary>
     public static void Update(Account a) => Change(list => Replace(list, a));
+    /// <summary>Saves which calendars an account has. What is hidden stays as the file says, because another calterm may have changed that.</summary>
+    public static void UpdateCalendars(Account a) => Change(list =>
+    {
+        if (list.Find(x => x.Key == a.Key) is not { } saved) return;
+        saved.Cals = a.Cals.Select(c => new Cal
+        {
+            Id = c.Id, Name = c.Name, Hex = c.Hex, Writable = c.Writable, Shown = saved.Cals.Find(s => s.Id == c.Id)?.Shown ?? c.Shown,
+        }).ToList();
+    });
     public static void Remove(Account a) => Change(list => list.RemoveAll(x => x.Key == a.Key));
 
     static bool Replace(List<Account> list, Account a)

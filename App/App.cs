@@ -1,3 +1,4 @@
+using System.Collections.Concurrent;
 using System.Globalization;
 using Spectre.Console;
 using static Calterm.Theme;
@@ -20,7 +21,8 @@ sealed partial class App
     volatile List<Ev> events = new();
     DateTime rangeFrom, rangeTo, lastSync;
     int syncs; // only the newest sync may change the events
-    volatile bool syncing, dirty;
+    bool syncing;
+    volatile bool dirty;
     DateTime themeChecked;
     bool osLight;
 
@@ -28,9 +30,10 @@ sealed partial class App
     DateTime sel = DateTime.Today;
     bool quit;
     string? gotoText; // what is typed after pressing g; null = not asking
+    string? searchText; // the same after pressing /
     string notice = "";    // one-line message in the footer until the next key
     volatile bool busy;    // a change is on its way to the provider
-    volatile Action? done; // what to do when it is through; runs on the UI thread
+    readonly ConcurrentQueue<Action> ready = new(); // what background work wants done on the UI thread
 
     // ---------------------------------------------------------------- entry
 
@@ -40,7 +43,9 @@ sealed partial class App
 
         screen = calScreen = Enum.TryParse<Screen>(cfg["general.default_view"], true, out var s) && s <= Screen.Agenda ? s : Screen.Month;
         hourTop = cfg.Int("general.day_start_hour", 7);
-        AnsiConsole.AlternateScreen(Loop);
+        // caught, because without a catch .NET ends the program before the terminal is put back as it was
+        try { AnsiConsole.AlternateScreen(Loop); }
+        catch (Exception e) { Console.Error.WriteLine("calterm stopped: " + e); return 1; }
         return 0;
     }
 
@@ -55,12 +60,13 @@ sealed partial class App
     void Loop()
     {
         Console.CursorVisible = false;
+        Console.TreatControlCAsInput = true; // a key like any other, so that quitting puts the terminal back
         try
         {
             (int, int) size = default;
             while (!quit || busy) // let a change that is being saved finish
             {
-                if (done is { } d) { done = null; busy = false; d(); }
+                while (ready.TryDequeue(out var act)) act();
                 if (NeedsSync()) Sync();
                 if (size != WindowSize()) { size = WindowSize(); Console.Out.Write("\x1b[2J"); }
                 if (DateTime.Now - themeChecked > TimeSpan.FromSeconds(9)) { osLight = OsIsLight(); themeChecked = DateTime.Now; }
@@ -73,15 +79,16 @@ sealed partial class App
                 while (screen == Screen.Form && ask == null && !quit && Console.KeyAvailable) Key(Console.ReadKey(true)); // pasted text
             }
         }
-        finally { Console.CursorVisible = true; }
+        finally { Console.TreatControlCAsInput = false; Console.CursorVisible = true; }
     }
 
     static (int, int) WindowSize() => (Console.WindowWidth, Console.WindowHeight);
 
     // ---------------------------------------------------------------- talking to the providers
 
-    bool NeedsSync() => sel < rangeFrom || sel.AddMonths(1) >= rangeTo
-        || DateTime.Now - lastSync > TimeSpan.FromMinutes(cfg.Int("general.sync_minutes", 5));
+    /// <summary>True when a view around the selected day would reach outside what is loaded, or it is time again.</summary>
+    bool NeedsSync() => sel.AddMonths(-1) < rangeFrom || sel.AddDays(AgendaDays) > rangeTo
+        || DateTime.Now - lastSync > TimeSpan.FromMinutes(accounts.Any(a => a.Error != null) ? 1 : cfg.Int("general.sync_minutes", 5));
 
     void Sync(bool force = false)
     {
@@ -95,16 +102,40 @@ sealed partial class App
         Task.Run(async () =>
         {
             var all = new List<Ev>();
+            var results = new List<(Account A, List<Cal>? Fresh, string? Error)>();
             foreach (var a in snapshot)
+            {
+                List<Cal>? fresh = null;
+                string? error = null;
+                var got = new List<Ev>();
                 try
                 {
-                    await foreach (var e in calendars.Events(a, a.Cals.Where(c => c.Shown), from, to)) all.Add(e);
-                    a.Error = null;
+                    fresh = await calendars.Calendars(a);
+                    await foreach (var e in calendars.Events(a, Merge(a.Cals, fresh).Where(c => c.Shown), from, to)) got.Add(e);
                 }
-                catch (Exception e) { a.Error = e.Message; }
-            if (turn != Volatile.Read(ref syncs)) return;
-            events = all.Where(e => e.Cal.Shown).OrderBy(e => e.Start).ToList();
-            syncing = false; dirty = true;
+                catch (Exception e)
+                {
+                    error = Why(e);
+                    // what didn't load this time stays as it was
+                    var loaded = got.Select(e => e.Cal).ToHashSet();
+                    got.AddRange(events.Where(e => a.Cals.Contains(e.Cal) && !loaded.Contains(e.Cal)));
+                }
+                all.AddRange(got);
+                results.Add((a, fresh, error));
+            }
+            ready.Enqueue(() =>
+            {
+                if (turn != syncs) return;
+                foreach (var (a, fresh, error) in results)
+                {
+                    a.Error = error;
+                    if (fresh != null) UpdateCalendars(a, fresh);
+                }
+                events = all.Where(e => e.Cal.Shown && AccountOf(e.Cal) != null).OrderBy(e => e.Start).ToList();
+                found = found?.Where(e => AccountOf(e.Cal) != null).ToList();
+                syncing = false;
+            });
+            dirty = true;
         });
     }
 
@@ -121,7 +152,7 @@ sealed partial class App
                 var why = e is TaskCanceledException ? "no answer in time. Try again." : e.Message;
                 then = () => fail(why);
             }
-            done = then;
+            ready.Enqueue(() => { busy = false; then(); });
             dirty = true;
         });
     }
@@ -132,39 +163,45 @@ sealed partial class App
     {
         var ch = k.KeyChar;
         notice = "";
-        focusId = null;
+        focus = null;
         if (k.Key == ConsoleKey.C && k.Modifiers.HasFlag(ConsoleModifiers.Control)) { quit = true; return; }
         if (ask != null) { AskKey(k, ask); return; }
         if (gotoText != null) { GotoKey(k, gotoText); return; }
+        if (searchText != null) { SearchKey(k, searchText); return; }
         if (screen == Screen.Form) { FormKey(k, form!); return; }
         if (ch == 'q') { quit = true; return; }
 
         if (screen == Screen.Accounts) { AccountsKey(k); return; }
         if (screen == Screen.Settings) { SettingsKey(k); return; }
 
+        if (sideIdx is { } side && SidebarKey(k, side)) return;
+
         switch (ch)
         {
-            case 'm': Show(Screen.Month); return;
-            case 'w': Show(Screen.Week); return;
-            case 'd': Show(Screen.Day); return;
-            case 'a': Show(Screen.Agenda); return;
-            case ',': screen = Screen.Settings; setIdx = 0; return;
-            case 't': sel = DateTime.Today; agendaIdx = 0; return;
+            case '\t': EnterSidebar(); return;
+            case 'm' or 'w' or 'd' or 'a':
+                if (Searching && Selected is { } hit) sel = hit.Start.Date; // see what is around it
+                Show(ch switch { 'm' => Screen.Month, 'w' => Screen.Week, 'd' => Screen.Day, _ => Screen.Agenda });
+                return;
+            case ',': EndSearch(); screen = Screen.Settings; setIdx = 0; return;
+            case 't': EndSearch(); sel = DateTime.Today; agendaIdx = 0; return;
             case 'g': gotoText = ""; return;
+            case '/': searchText = ""; return;
             case 'r': Sync(); return;
-            case 'b' when screen == Screen.Month && Console.WindowWidth >= SidebarMin: cfg.Set("general.sidebar", cfg.Bool("general.sidebar") ? "false" : "true"); return;
+            case 'b' when Console.WindowWidth >= ScreenSidebarMin: cfg.Set("general.sidebar", cfg.Bool("general.sidebar") ? "false" : "true"); return;
             case 'n': Jump(1); return;
             case 'p': Jump(-1); return;
-            case 'c' or 'x' when busy:
+            case 'c' or 'x' or 'y' when busy:
             case '\r' when busy && screen == Screen.Agenda: notice = "The last change is still being saved."; return;
             case 'c': NewEvent(); return;
             case 'x' when screen == Screen.Agenda && Selected is { } ev: DeleteEvent(ev); return;
+            case 'y' when screen == Screen.Agenda && Selected is { } ev: ReplyTo(ev); return;
             case 'o' when screen == Screen.Agenda && Selected is { } ev: Browser.Open(ev.Link); return;
             case 'j' when screen == Screen.Agenda && Selected is { } ev: Browser.Open(ev.Call); return;
         }
         switch (screen, k.Key)
         {
-            case (Screen.Agenda, ConsoleKey.Escape): Show(back); break;
+            case (Screen.Agenda, ConsoleKey.Escape): Show(Searching ? searchFrom : back); break;
             case (Screen.Agenda, ConsoleKey.Enter): if (Selected is { } on) EditEvent(on); break;
             case (Screen.Agenda, ConsoleKey.UpArrow): agendaIdx = Math.Max(0, agendaIdx - 1); break;
             case (Screen.Agenda, ConsoleKey.DownArrow): agendaIdx = Math.Min(Math.Max(0, agenda.Count - 1), agendaIdx + 1); break;
@@ -172,6 +209,7 @@ sealed partial class App
             case (Screen.Month, ConsoleKey.DownArrow): Move(7); break;
             case (Screen.Week or Screen.Day, ConsoleKey.UpArrow): hourTop = Math.Max(0, hourTop - 1); break;
             case (Screen.Week or Screen.Day, ConsoleKey.DownArrow): hourTop = Math.Min(23, hourTop + 1); break;
+            case (_, ConsoleKey.LeftArrow or ConsoleKey.RightArrow) when Searching: break;
             case (_, ConsoleKey.LeftArrow): Move(-1); agendaIdx = 0; break;
             case (_, ConsoleKey.RightArrow): Move(1); agendaIdx = 0; break;
             case (Screen.Month or Screen.Week or Screen.Day, ConsoleKey.Enter): Show(Screen.Agenda); break;
@@ -185,7 +223,7 @@ sealed partial class App
         else if (k.Key == ConsoleKey.Enter)
         {
             if (GotoTarget() is not { } d) return; // the footer already says it isn't a date
-            sel = d; gotoText = null; agendaIdx = agendaTop = 0;
+            EndSearch(); sel = d; gotoText = null; agendaIdx = agendaTop = 0;
         }
         else if (typed.Length < 20 && (char.IsAsciiLetterOrDigit(k.KeyChar) || " -/.,".Contains(k.KeyChar))) gotoText = typed + k.KeyChar;
     }
@@ -199,6 +237,7 @@ sealed partial class App
 
     void Show(Screen s)
     {
+        EndSearch();
         if (calScreen != Screen.Agenda) back = calScreen;
         screen = calScreen = s;
         agendaIdx = agendaTop = 0;
@@ -206,6 +245,7 @@ sealed partial class App
 
     void Jump(int dir)
     {
+        EndSearch();
         if (screen == Screen.Month) sel = sel.AddMonths(dir);
         else Move(dir * 7);
         agendaIdx = 0;

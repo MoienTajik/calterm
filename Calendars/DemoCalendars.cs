@@ -30,6 +30,8 @@ sealed class DemoCalendars(List<Account> accounts) : ICalendars
         },
     ];
 
+    public Task<List<Cal>> Calendars(Account a) => Task.FromResult(a.Cals);
+
     public IAsyncEnumerable<Ev> Events(Account a, IEnumerable<Cal> cals, DateTime from, DateTime to)
     {
         var wanted = cals.ToHashSet();
@@ -71,6 +73,12 @@ sealed class DemoCalendars(List<Account> accounts) : ICalendars
         return Task.CompletedTask;
     }
 
+    public Task Reply(Account a, Ev ev, string reply, bool all)
+    {
+        lock (_lock) _all = _all.Select(e => e.Id == ev.Id || all && e.SeriesId == ev.SeriesId ? e with { Reply = reply } : e).ToList();
+        return Task.CompletedTask;
+    }
+
     static Ev Make(Draft d, DateTime start, string id, string seriesId, Ev? old = null)
         => new(d.Title, start, start + (d.End - d.Start), d.AllDay, d.Cal, d.Where, "https://example.com/event", d.Notes)
         {
@@ -86,7 +94,8 @@ sealed class DemoCalendars(List<Account> accounts) : ICalendars
             => list.Add(new Ev(title, day.AddHours(start), day.AddHours(start + hours), false, cals[cal], where, "https://example.com/event", "Sample event from calterm --demo.")
             {
                 Id = $"{cal}-{day:yyyyMMdd}-{title}", SeriesId = title == "Standup" ? "standup" : "",
-                Call = where == "Video call" ? "https://example.com/meet" : "", Mine = title != "Planning",
+                Call = where == "Video call" ? "https://example.com/meet" : "", Mine = title != "Planning", Organizer = title == "Planning" ? "sam@example.com" : "",
+                Reply = title != "Planning" ? null : (day.DayOfYear / 5 % 3) switch { 0 => "yes", 1 => "", _ => "no" },
                 Guests = title is "Design review" or "Planning" ? new() { new("sam@example.com", "yes"), new("kim@example.com", "") } : new(),
             });
         void AddAllDay(string cal, DateTime day, string title, string id)

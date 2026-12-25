@@ -17,7 +17,7 @@ sealed partial class App
         ("general.time_format", "Time format", new[] { "24h", "12h" }, ""),
         ("general.week_numbers", "Week numbers", new[] { "false", "true" }, "Shown next to each week in the month view."),
         ("general.weekends", "Weekends", new[] { "true", "false" }, "Hide Saturday and Sunday columns."),
-        ("general.sidebar", "Sidebar", new[] { "true", "false" }, "Left panel in the month view. Press b there to toggle it."),
+        ("general.sidebar", "Sidebar", new[] { "true", "false" }, "Your calendars on the left. Press b in a calendar view to toggle it."),
         ("general.day_start_hour", "Week/day view opens at", Enumerable.Range(0, 13).Select(i => i.ToString()).ToArray(), "Hour at the top of the week and day views. Scroll up for earlier."),
         ("general.sync_minutes", "Sync every (minutes)", new[] { "1", "5", "15", "30" }, ""),
     };

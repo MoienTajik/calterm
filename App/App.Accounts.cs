@@ -9,6 +9,7 @@ sealed partial class App
     static readonly string[] Palette = ["#6cb6ff", "#7fd99a", "#f2a65a", "#c3a6ff", "#ff7b84"]; // for calendars without a colour
 
     int rowIdx;
+    bool cancelled; // the user pressed Ctrl+C while signing in
 
     /// <summary>What the screen lists: each account, followed by its calendars.</summary>
     List<(Account A, Cal? C)> Rows() => accounts.SelectMany(a => a.Cals.Select(c => (a, (Cal?)c)).Prepend((a, null))).ToList();
@@ -37,7 +38,33 @@ sealed partial class App
         c.Shown = !c.Shown;
         if (!demo && AccountOf(c) is { } a) Store.Update(a);
         events = events.Where(e => e.Cal.Shown).ToList();
-        if (c.Shown) Sync(force: true);
+        found = found?.Where(e => e.Cal.Shown).ToList();
+        if (c.Shown) Reload();
+    }
+
+    /// <summary>The calendars an account has now. Known ones stay the same object, because events and the form point to them.</summary>
+    static List<Cal> Merge(List<Cal> known, List<Cal> fresh) => fresh.Select(f => known.Find(k => k.Id == f.Id) ?? f).ToList();
+
+    /// <summary>Takes over calendars that were added, renamed or removed at the provider.</summary>
+    void UpdateCalendars(Account a, List<Cal> fresh)
+    {
+        static string State(List<Cal> cals) => string.Join("\n", cals.Select(c => $"{c.Id}\t{c.Name}\t{c.Hex}\t{c.Writable}"));
+        var before = State(a.Cals);
+        var canEdit = a.CanEdit; // without permission to edit, the provider still says which calendars are the user's own
+        AddColours(fresh, accounts.IndexOf(a));
+        var merged = Merge(a.Cals, fresh);
+        foreach (var (c, f) in merged.Zip(fresh)) (c.Name, c.Hex, c.Writable) = (f.Name, f.Hex, f.Writable && canEdit);
+        if (a.Cals.Except(merged).Any()) ask = null; // the question may be about an event that is gone now
+        a.Cals = merged;
+        if (demo || State(merged) == before) return;
+        try { Store.UpdateCalendars(a); }
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException) { notice = "Could not save the calendar list: " + e.Message; }
+    }
+
+    static void AddColours(List<Cal> cals, int offset)
+    {
+        for (var i = 0; i < cals.Count; i++)
+            if (cals[i].Hex == "") cals[i].Hex = Palette[(Math.Max(0, offset) + i) % Palette.Length];
     }
 
     bool NeedsSignIn(Account a) => !demo && (a.Error != null || !a.CanEdit);
@@ -62,6 +89,7 @@ sealed partial class App
     /// <summary>Adds an account, or signs in to one again. Takes over the whole window.</summary>
     void AddAccount(string? providerId, Account? again = null)
     {
+        cancelled = false;
         Console.CursorVisible = true;
         AnsiConsole.Clear();
         AnsiConsole.MarkupLine("[bold #6cb6ff]calterm[/]  " + (again == null ? "Add account" : "Sign in again") + "\n");
@@ -77,6 +105,7 @@ sealed partial class App
             }
             Connect(provider, again);
         }
+        catch (OperationCanceledException) when (cancelled) { }
         catch (Exception e)
         {
             AnsiConsole.MarkupLineInterpolated($"\n[#ff7b84]Could not add the account:[/] {(e is OperationCanceledException ? "sign-in timed out." : e.Message)}");
@@ -101,12 +130,11 @@ sealed partial class App
         using var cts = new CancellationTokenSource(TimeSpan.FromMinutes(5));
         void ShowUrl(string url) => AnsiConsole.MarkupLineInterpolated($"A sign-in page opened in your browser. If not, open this link:\n[#6cb6ff]{url}[/]\n");
         var token = AnsiConsole.Status().Spinner(Spinner.Known.Dots).Start("Waiting for sign-in in your browser. Ctrl+C to cancel.",
-            _ => OAuth.SignIn(provider, cfg, ShowUrl, cts.Token).GetAwaiter().GetResult());
+            _ => WaitOrCancel(OAuth.SignIn(provider, cfg, ShowUrl, cts.Token), cts));
         var (email, cals) = AnsiConsole.Status().Start("Loading calendars",
             _ => (provider.Email(token.Access).GetAwaiter().GetResult(), provider.Calendars(token.Access).GetAwaiter().GetResult()));
 
-        for (var i = 0; i < cals.Count; i++)
-            if (cals[i].Hex == "") cals[i].Hex = Palette[(accounts.Count + i) % Palette.Length];
+        AddColours(cals, accounts.Count);
         // people can untick calendar access on some sign-in pages
         if (!token.Scope.Contains(provider.WriteScope, StringComparison.OrdinalIgnoreCase))
             foreach (var c in cals) c.Writable = false;
@@ -121,6 +149,23 @@ sealed partial class App
         Store.Put(account);
         Sync(force: true);
         AnsiConsole.MarkupLineInterpolated($"\n[#7fd99a]Connected {email}.[/]");
+    }
+
+    /// <summary>Waits for the sign-in. Ctrl+C is read as a key, so that it ends the sign-in and not calterm.</summary>
+    Token WaitOrCancel(Task<Token> signIn, CancellationTokenSource cts)
+    {
+        var asInput = Console.TreatControlCAsInput;
+        Console.TreatControlCAsInput = true;
+        try
+        {
+            while (!signIn.IsCompleted)
+            {
+                if (!Console.KeyAvailable) Thread.Sleep(40);
+                else if (Console.ReadKey(true) is { Key: ConsoleKey.C, Modifiers: ConsoleModifiers.Control }) { cancelled = true; cts.Cancel(); }
+            }
+            return signIn.GetAwaiter().GetResult();
+        }
+        finally { Console.TreatControlCAsInput = asInput; }
     }
 
     static void ChooseCalendars(Account a)

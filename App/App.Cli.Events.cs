@@ -21,6 +21,7 @@ sealed partial class App
             ["calendar"] = e.Cal.Name, ["account"] = a.Email, ["provider"] = a.ProviderId,
             ["where"] = e.Where, ["notes"] = e.Notes, ["url"] = e.Link, ["callUrl"] = e.Call,
             ["repeating"] = e.SeriesId != "", ["canEdit"] = e.Mine && e.Cal.Writable,
+            ["organizer"] = e.Organizer == "" ? null : e.Organizer, ["invited"] = e.Reply != null, ["myReply"] = e.Reply is null or "" ? null : e.Reply,
             ["guests"] = Items(e.Guests.Select(g => new JsonObject { ["email"] = g.Email, ["reply"] = g.Reply == "" ? null : g.Reply })),
         };
     }
@@ -30,7 +31,8 @@ sealed partial class App
     string Describe(Ev e)
     {
         var time = !e.AllDay ? $"{Time(e.Start)}-{Time(e.End)}" : LastDay(e) > e.Start ? $"to {LastDay(e):d MMM}" : "all day";
-        return $"{e.Start:ddd d MMM yyyy}  {time,-15}  {e.Title}  ({e.Cal.Name})  {FullId(e)}";
+        var reply = e.Reply switch { null or "yes" => "", "" => "  [no reply yet]", "no" => "  [declined]", _ => "  [maybe]" };
+        return $"{e.Start:ddd d MMM yyyy}  {time,-15}  {e.Title}  ({e.Cal.Name}){reply}  {FullId(e)}";
     }
 
     /// <summary>The calendars meant by --calendar (name or id) and --account; all shown ones without --calendar.</summary>
@@ -44,21 +46,36 @@ sealed partial class App
         return found.Count > 0 ? found : throw new InvalidOperationException($"No calendar {name}. There are: {string.Join(", ", cals.Select(c => c.C.Name))}.");
     }
 
+    /// <summary>Learns about calendars that were added or removed. If that fails, the known ones do; the command itself reports the problem.</summary>
+    async Task LoadCalendars()
+    {
+        async Task<(Account A, List<Cal>? Cals)> Load(Account a)
+        {
+            try { return (a, await calendars.Calendars(a)); } catch (Exception) { return (a, null); }
+        }
+        foreach (var (a, cals) in await Task.WhenAll(accounts.Select(Load)))
+            if (cals != null) UpdateCalendars(a, cals);
+    }
+
     static DateTime Day(Dictionary<string, string> opt, string name, DateTime fallback)
         => !opt.TryGetValue(name, out var text) ? fallback
             : Parse.Date(text, DateTime.Today) ?? throw new UsageException($"--{name}: not a date: {text}. Try 2026-12-24.");
 
     async Task<int> ListEvents(Dictionary<string, string> opt, bool json)
     {
-        var from = Day(opt, "from", DateTime.Today);
-        var to = Day(opt, "to", from.AddDays(6)).AddDays(1);
+        var search = opt.GetValueOrDefault("search");
+        if (search?.Trim() == "") throw new UsageException("--search needs a text.");
+        var from = Day(opt, "from", search == null ? DateTime.Today : SearchStart);
+        var to = Day(opt, "to", search == null || from >= SearchEnd ? from.AddDays(6) : SearchEnd).AddDays(1);
         if (to <= from) throw new UsageException("--to is before --from.");
+        await LoadCalendars();
         var cals = Pick(opt);
         var found = new List<Ev>();
         var errors = new List<JsonObject>(); // the other accounts are still worth showing
         foreach (var group in cals.GroupBy(c => c.A))
             try { await foreach (var e in calendars.Events(group.Key, group.Select(c => c.C), from, to)) found.Add(e); }
             catch (Exception e) { errors.Add(new JsonObject { ["account"] = group.Key.Email, ["provider"] = group.Key.ProviderId, ["error"] = Why(e) }); }
+        if (search != null) found.RemoveAll(e => !Matches(e, search));
         found = found.OrderBy(e => e.Start).ThenByDescending(e => e.AllDay).ToList();
         if (json)
             Console.WriteLine(ToText(new JsonObject
@@ -105,6 +122,7 @@ sealed partial class App
     async Task<int> SaveEvent(string? id, Dictionary<string, string> opt, bool json)
     {
         bool all = opt.ContainsKey("all"), notify = opt.ContainsKey("notify");
+        if (id == null) await LoadCalendars();
         var f = id == null ? NewForm(opt) : await FormFor(id, opt, all);
         FillIn(f, opt);
         if (Problem(f) is { } p) throw new UsageException(p.Why);
@@ -195,6 +213,20 @@ sealed partial class App
         await calendars.Delete(a, ev, all, notify && ev.Mine);
         if (json) Console.WriteLine(ToText(new JsonObject { ["deleted"] = id, ["title"] = ev.Title, ["all"] = all, ["guestsEmailed"] = notify && guests > 0 }));
         else Console.WriteLine($"Deleted  {ev.Title}" + (all ? " (all events)" : ""));
+        return 0;
+    }
+
+    async Task<int> ReplyById(string id, string reply, Dictionary<string, string> opt, bool json)
+    {
+        if (!Replies.Contains(reply)) throw new UsageException($"Unknown reply: {reply}. Use yes, maybe or no.");
+        var all = opt.ContainsKey("all");
+        var (a, ev) = await Find(id);
+        CheckScope(ev, all);
+        CheckWritable(a, ev.Cal);
+        if (ev.Reply == null) throw new InvalidOperationException("This event is not an invitation to you.");
+        await calendars.Reply(a, ev, reply, all);
+        if (json) Console.WriteLine(ToText(new JsonObject { ["replied"] = id, ["title"] = ev.Title, ["reply"] = reply, ["all"] = all }));
+        else Console.WriteLine($"Replied {reply}  {ev.Title}" + (all ? " (all events)" : ""));
         return 0;
     }
 }

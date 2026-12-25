@@ -48,6 +48,7 @@ abstract class Provider
     // ---- calendars and events ----
 
     public abstract Task<string> Email(string token);
+    /// <summary>The main calendar comes first: new events go there unless the user picks another.</summary>
     public abstract Task<List<Cal>> Calendars(string token);
     public abstract Task<List<Ev>> Events(string token, Cal cal, DateTime from, DateTime to);
     /// <summary>One event, or the first event of a series. Null when it doesn't exist (any more).</summary>
@@ -56,4 +57,6 @@ abstract class Provider
     public abstract Task<string> Create(string token, Draft d, bool notify);
     public abstract Task Update(string token, Ev old, Draft d, bool all, bool notify);
     public abstract Task Delete(string token, Ev ev, bool all, bool notify);
+    /// <summary>Answers an invitation with yes, no or maybe, and lets the organizer know.</summary>
+    public abstract Task Reply(string token, Ev ev, string reply, bool all);
 }

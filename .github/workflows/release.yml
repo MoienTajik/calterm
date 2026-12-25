@@ -73,14 +73,14 @@ jobs:
         run: |
           mkdir out
           case $NAME in
-            win-*) 7z a "out/calterm-$NAME.zip" "./dist/$NAME/calterm.exe" ;;
-            linux-*) tar -czf "out/calterm-$NAME.tar.gz" -C dist calterm ;;
+            win-*) 7z a "out/calterm-$NAME.zip" "./dist/$NAME/calterm.exe" LICENSE THIRD-PARTY-NOTICES.txt ;;
+            linux-*) tar -czf "out/calterm-$NAME.tar.gz" -C dist calterm -C .. LICENSE THIRD-PARTY-NOTICES.txt ;;
             osx)
               lipo dist/osx-arm64/calterm -verify_arch arm64
               lipo dist/osx-x64/calterm -verify_arch x86_64
               codesign --verify dist/osx-arm64/calterm # macOS doesn't run arm64 programs without a signature
               for rid in $BUILDS; do
-                tar -czf "out/calterm-$rid.tar.gz" -C "dist/$rid" calterm
+                tar -czf "out/calterm-$rid.tar.gz" -C "dist/$rid" calterm -C ../.. LICENSE THIRD-PARTY-NOTICES.txt
               done ;;
           esac
 

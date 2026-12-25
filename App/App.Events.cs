@@ -3,7 +3,7 @@ namespace Calterm;
 /// <summary>Saving and deleting events, with the questions that come first.</summary>
 sealed partial class App
 {
-    string? focusId; // event to select in the agenda once it has synced
+    (string Id, Cal Cal)? focus; // event to select in the agenda once it has synced. Two accounts can have the same event, with the same id.
 
     /// <summary>Why this event can't be changed here, or null.</summary>
     string? WhyLocked(Ev ev) => ev.Cal.Writable ? null
@@ -66,13 +66,34 @@ sealed partial class App
         Run(() => f.Old == null ? calendars.Create(f.Account, d, notify) : calendars.Update(f.Account, f.Old, d, f.All, notify), () =>
         {
             CloseForm();
-            if (f.Old == null) lastCal = d.Cal;
+            if (f.Old == null) { lastCal = d.Cal; EndSearch(); }
             // stay where the user was if the event is already in view
-            if (calScreen != Screen.Agenda || d.Start.Date < sel || d.Start.Date >= sel.AddDays(60)) sel = d.Start.Date;
-            focusId = f.Old?.Id ?? d.Id;
-            Sync(force: true);
+            if (calScreen != Screen.Agenda || d.Start.Date < sel || d.Start.Date >= sel.AddDays(AgendaDays)) sel = d.Start.Date;
+            focus = (f.Old?.Id ?? d.Id, d.Cal);
+            Reload();
         }, why => { f.Saving = false; f.Error = "Not saved: " + why; });
     }
+
+    /// <summary>Loads everything on screen again after a change.</summary>
+    void Reload()
+    {
+        Sync(force: true);
+        if (search != null) Search(search, again: true);
+    }
+
+    void ReplyTo(Ev ev)
+    {
+        if (ev.Reply == null) { notice = ev.Mine ? "This is your own event, not an invitation." : "You are not on the guest list of this event."; return; }
+        if (WhyLocked(ev) is { } why) { notice = why; return; }
+        var a = AccountOf(ev.Cal)!;
+        void Go(string reply, bool all) => Run(() => calendars.Reply(a, ev, reply, all),
+            () => { focus = (ev.Id, ev.Cal); Reload(); }, e => notice = "Reply not sent: " + e);
+        void Choose(bool all) => ask = new Ask($"Your reply to “{ev.Title}”", "send", Replies.Select(r => (r, (Action)(() => Go(r, all)))).ToArray());
+        if (ev.SeriesId == "") Choose(false);
+        else ask = new Ask($"Reply to “{ev.Title}”", "next", ("this event", () => Choose(false)), ("all events", () => Choose(true)));
+    }
+
+    static readonly string[] Replies = ["yes", "maybe", "no"];
 
     void DeleteEvent(Ev ev)
     {
@@ -80,8 +101,10 @@ sealed partial class App
         var a = AccountOf(ev.Cal)!;
         void Go(bool all, bool notify) => Run(() => calendars.Delete(a, ev, all, notify), () =>
         {
-            events = events.Where(e => e.Cal != ev.Cal || (all ? e.SeriesId != ev.SeriesId : e.Id != ev.Id)).ToList();
-            Sync(force: true);
+            bool Stays(Ev e) => e.Cal != ev.Cal || (all ? e.SeriesId != ev.SeriesId : e.Id != ev.Id);
+            events = events.Where(Stays).ToList();
+            found = found?.Where(Stays).ToList();
+            Reload();
         }, e => notice = "Not deleted: " + e);
 
         // the last answer is also the confirmation, so there is always exactly one question more than there are choices

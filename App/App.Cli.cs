@@ -12,12 +12,13 @@ sealed partial class App
         calterm                      open the calendar
         calterm --demo               sample data, no account needed (also works with the commands below)
 
-        calterm event list           [--from DATE] [--to DATE] [--calendar NAME] [--account EMAIL]
+        calterm event list           [--search TEXT] [--from DATE] [--to DATE] [--calendar NAME] [--account EMAIL]
         calterm event create         --title TEXT --date DATE --time TIME
                                      [--calendar NAME] [--account EMAIL] [--repeat daily|weekly|monthly|yearly]
                                      [--guests A,B] [--video] [--where TEXT] [--notes TEXT] [--notify]
         calterm event edit ID        any of --title --date --time --guests --video --where --notes, [--all] [--notify]
         calterm event delete ID      [--all] [--notify]
+        calterm event reply ID yes|maybe|no   answer an invitation and tell the organizer, [--all]
         calterm account list
         calterm account add          [google|outlook]
         calterm account remove EMAIL
@@ -28,9 +29,11 @@ sealed partial class App
         TIME       13:00-14:30, 1pm-2pm, "all day". Only a start, such as 13:00, means 1 hour, or keeps the length on edit.
         ID         the id from "event list". Times are in this computer's time zone.
         list       shows 7 days from today; --to is included. Hidden calendars are left out unless named with --calendar.
+        --search   finds events with all these words in the title, place, notes or guests, from a year ago to a year
+                   from now unless --from or --to say otherwise.
         all-day    events have dates only, and their end is the last day.
         EMAIL      if Google and Outlook use the same address, put the service first: outlook:me@example.com.
-        --all      for repeating events: change or delete the whole series instead of this event only.
+        --all      for repeating events: change, delete or answer the whole series instead of this event only.
         --guests   replaces the guest list. --notes replaces the notes. Use "" to clear a field.
         --notify   email the guests. Without it nobody is emailed. Outlook always emails guests, so there it is required.
 
@@ -39,10 +42,10 @@ sealed partial class App
     // what each command accepts besides -o and --demo; a trailing = means that the option takes a value
     static readonly Dictionary<string, string[]> Commands = new()
     {
-        ["event list"] = ["from=", "to=", "calendar=", "account="],
+        ["event list"] = ["search=", "from=", "to=", "calendar=", "account="],
         ["event create"] = ["title=", "date=", "time=", "calendar=", "account=", "repeat=", "guests=", "video", "where=", "notes=", "notify"],
         ["event edit"] = ["title=", "date=", "time=", "guests=", "video", "where=", "notes=", "all", "notify"],
-        ["event delete"] = ["all", "notify"],
+        ["event delete"] = ["all", "notify"], ["event reply"] = ["all"],
         ["account list"] = [], ["account add"] = [], ["account remove"] = [],
     };
 
@@ -101,6 +104,7 @@ sealed partial class App
         if (opt.Keys.FirstOrDefault(k => !allowed.Contains(k) && !allowed.Contains(k + "=")) is { } bad)
             throw new UsageException($"calterm {command} has no option --{bad}. See calterm --help");
         var wants = command is "event edit" or "event delete" or "account remove" ? 3 : 2;
+        if (command == "event reply" && (wants = 4) > words.Count) throw new UsageException("calterm event reply needs an event id and yes, maybe or no.");
         if (words.Count < wants) throw new UsageException($"calterm {command} needs {(command == "account remove" ? "an email address" : "an event id")}.");
         if (words.Count > wants + (command == "account add" ? 1 : 0)) throw new UsageException($"Unexpected: {words[^1]}. Put text with spaces in quotes.");
 
@@ -112,6 +116,7 @@ sealed partial class App
             "event create" => SaveEvent(null, opt, json).GetAwaiter().GetResult(),
             "event edit" => SaveEvent(target, opt, json).GetAwaiter().GetResult(),
             "event delete" => DeleteById(target!, opt, json).GetAwaiter().GetResult(),
+            "event reply" => ReplyById(target!, words[3], opt, json).GetAwaiter().GetResult(),
             "account add" => AddAccountCommand(target, json),
             "account remove" => RemoveAccountCommand(target!, json),
             _ => ListAccounts(json),

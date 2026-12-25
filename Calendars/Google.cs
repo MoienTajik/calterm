@@ -41,7 +41,7 @@ sealed class Google : Provider
     public override async Task<List<Cal>> Calendars(string token)
     {
         var json = await Rest.Get(Api + "/users/me/calendarList?maxResults=250", token);
-        return json.GetProperty("items").EnumerateArray().Select(i => new Cal
+        return json.GetProperty("items").EnumerateArray().OrderByDescending(i => Rest.True(i, "primary")).Select(i => new Cal
         {
             Id = Rest.Str(i, "id"),
             Name = Rest.Str(i, "summaryOverride") is { Length: > 0 } own ? own : Rest.Str(i, "summary"),
@@ -72,7 +72,7 @@ sealed class Google : Provider
     /// <summary>Google keeps deleted events around, marked as cancelled.</summary>
     static bool IsCancelled(JsonElement i) => Rest.Str(i, "status") == "cancelled";
 
-    static Ev Read(JsonElement i, Cal cal)
+    public static Ev Read(JsonElement i, Cal cal)
     {
         var allDay = Rest.Str(i, "start", "date") != "";
         DateTime At(string key) => allDay
@@ -83,15 +83,34 @@ sealed class Google : Provider
         {
             Id = Rest.Str(i, "id"),
             SeriesId = i.TryGetProperty("recurrence", out _) ? Rest.Str(i, "id") : Rest.Str(i, "recurringEventId"),
-            Call = Rest.Str(i, "hangoutLink"),
+            Call = CallLink(i),
             Mine = !i.TryGetProperty("organizer", out var org) || Rest.True(org, "self") || Rest.True(i, "guestsCanModify"),
+            Organizer = From(i),
+            Reply = i.TryGetProperty("organizer", out var host) && Rest.True(host, "self") ? null
+                : Rest.Items(i, "attendees").Where(g => Rest.True(g, "self")).Select(g => Answer(Rest.Str(g, "responseStatus"))).FirstOrDefault(),
             Guests = Rest.Items(i, "attendees").Where(g => !Rest.True(g, "self") && !Rest.True(g, "resource"))
-                .Select(g => new Guest(Address(g), Reply(Rest.Str(g, "responseStatus")))).ToList(),
+                .Select(g => new Guest(Address(g), Answer(Rest.Str(g, "responseStatus")))).ToList(),
         };
     }
 
+    /// <summary>The organizer's address, or the calendar's name when it was sent from an extra calendar, whose address says nothing.</summary>
+    static string From(JsonElement i)
+    {
+        if (!i.TryGetProperty("organizer", out var o) || Rest.True(o, "self")) return "";
+        var (email, name) = (Rest.Str(o, "email"), Rest.Str(o, "displayName"));
+        return name != "" && (email == "" || email.EndsWith("@group.calendar.google.com")) ? name : email;
+    }
+
+    /// <summary>The link of a Meet call, or of one that an add-on such as Zoom made.</summary>
+    static string CallLink(JsonElement i)
+    {
+        if (Rest.Str(i, "hangoutLink") is { Length: > 0 } meet) return meet;
+        if (!i.TryGetProperty("conferenceData", out var call)) return "";
+        return Rest.Items(call, "entryPoints").Where(p => Rest.Str(p, "entryPointType") == "video").Select(p => Rest.Str(p, "uri")).FirstOrDefault("");
+    }
+
     static string Address(JsonElement guest) => Rest.Str(guest, "email");
-    static string Reply(string status) => status switch { "accepted" => "yes", "declined" => "no", "tentative" => "maybe", _ => "" };
+    static string Answer(string status) => status switch { "accepted" => "yes", "declined" => "no", "tentative" => "maybe", _ => "" };
 
     // ---- writing ----
 
@@ -163,4 +182,32 @@ sealed class Google : Provider
 
     public override Task Delete(string token, Ev ev, bool all, bool notify)
         => Rest.Delete(EventUrl(ev.Cal, all ? ev.SeriesId : ev.Id) + WriteOptions(notify), token);
+
+    public override async Task Reply(string token, Ev ev, string reply, bool all)
+    {
+        var url = EventUrl(ev.Cal, all ? ev.SeriesId : ev.Id);
+        // an organizer who doesn't use Google only hears of the answer by email
+        await Rest.Send(HttpMethod.Patch, url + WriteOptions(true), token, ReplyBody(await Rest.Get(url, token), reply));
+    }
+
+    /// <summary>Google takes the guest list as a whole, so everyone else goes back as they were.</summary>
+    public static JsonObject ReplyBody(JsonElement now, string reply)
+    {
+        var guests = new JsonArray();
+        var invited = false;
+        foreach (var g in Rest.Items(now, "attendees"))
+        {
+            var guest = JsonNode.Parse(g.GetRawText())!.AsObject();
+            if (Rest.True(g, "self"))
+            {
+                guest["responseStatus"] = reply switch { "yes" => "accepted", "no" => "declined", _ => "tentative" };
+                invited = true;
+            }
+            guests.Add((JsonNode)guest);
+        }
+        if (!invited) throw new InvalidOperationException("You are not on the guest list of this event any more.");
+        var body = new JsonObject { ["attendees"] = guests };
+        if (Rest.True(now, "attendeesOmitted")) body["attendeesOmitted"] = true; // the list is not complete, so don't drop the others
+        return body;
+    }
 }

@@ -35,18 +35,22 @@ class Config
         var c = new Config();
         path ??= Paths.Config;
         if (!File.Exists(path)) return c;
-        var section = "";
+        var section = "general."; // also for settings above the first [section]
         foreach (var raw in File.ReadAllLines(path))
         {
             var line = raw.Trim();
             if (line.Length == 0 || line[0] == '#') continue;
-            if (line[0] == '[') { section = line.Trim('[', ']').Trim() + "."; continue; }
+            if (line[0] == '[') { section = line[1..].Split(']')[0].Trim() + "."; continue; }
             var eq = line.IndexOf('=');
             if (eq < 0) continue;
-            c._v[section + line[..eq].Trim()] = line[(eq + 1)..].Trim().Trim('"');
+            c._v[section + line[..eq].Trim()] = Value(line[(eq + 1)..].Trim());
         }
         return c;
     }
+
+    /// <summary>What a setting is set to, without its quotes and without a comment after it.</summary>
+    static string Value(string s)
+        => s.Length > 0 && s[0] is ('"' or '\'') ? s[1..].Split(s[0])[0] : s.Split('#')[0].TrimEnd();
 
     public void Save(string? path = null)
     {

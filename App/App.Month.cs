@@ -6,24 +6,22 @@ namespace Calterm;
 /// <summary>The month screen: sidebar, grid, and the events of the selected day below it.</summary>
 sealed partial class App
 {
-    const int SidebarMin = 100; // columns needed before the month view has room for the sidebar
-
     static readonly (string, string)[] Nav =
     [
-        ("←↓↑→", "move"), ("n p", "month"), ("t", "today"), ("g", "go to date"), Sep,
+        ("←↓↑→", "move"), ("n p", "month"), ("t", "today"), ("g", "go to date"), ("/", "search"), Sep,
         ("c", "new"), ("enter", "open"), ("m w d a", "view"), ("b", "sidebar"), Sep,
         ("r", "sync"), (",", "settings"), ("q", "quit"),
     ];
 
     void Month(Buf b)
     {
-        var startDay = cfg.Int("general.month_start_day", 1);
+        var startDay = Math.Clamp(cfg.Int("general.month_start_day", 1), 1, 28); // the file may say 31, which not every month has
         var (from, to) = Period(sel, startDay);
         Chrome(b, startDay == 1 ? from.ToString("MMMM yyyy") : $"{from:d MMM} – {to.AddDays(-1):d MMM yyyy}", Nav);
         var weeks = new List<DateTime>();
         for (var d = WeekStart(from); d < to; d = d.AddDays(7)) weeks.Add(d);
 
-        var side = b.W >= SidebarMin && cfg.Bool("general.sidebar");
+        var side = SidebarOn(b.W, SidebarMin);
         var weekNumbers = cfg.Bool("general.week_numbers");
         if (side) Sidebar(b);
 
@@ -55,6 +53,9 @@ sealed partial class App
         DayStrip(b, left, top + weeks.Count * weekH, gridW);
     }
 
+    /// <summary>The dot before an event; hollow when the user declined it.</summary>
+    static void Bullet(Buf b, int x, int y, Ev e) => b.Put(x, y, e.Declined ? "○" : "●", e.Declined ? Faint : Dot(e.Cal.Color));
+
     /// <summary>One day of the grid. w and h include the line on its right and top.</summary>
     void DayCell(Buf b, int x, int y, int w, int h, DateTime d, bool inside)
     {
@@ -67,14 +68,14 @@ sealed partial class App
         var lines = h - 2;
         var shown = evs.Count <= lines ? evs.Count : lines == 1 ? 1 : Math.Max(0, lines - 1);
         if (lines == 0) // no room for titles: one dot per event beside the date
-            for (var i = 0; i < Math.Min(evs.Count, 3); i++) b.Put(x + 4 + i, y, "●", Dot(evs[i].Cal.Color));
+            for (var i = 0; i < Math.Min(evs.Count, 3); i++) Bullet(b, x + 4 + i, y, evs[i]);
         else if (lines == 1 && evs.Count > 1) b.Put(x + w - 4, y, $"+{evs.Count - 1}", Dim);
         for (var i = 0; i < shown; i++)
-            if (evs[i].AllDay) b.Put(x, y + 1 + i, Buf.Pad(" " + Cut(evs[i].Title, w - 3), w - 1), OnCal, evs[i].Cal.Color, true);
+            if (evs[i] is { AllDay: true, Declined: false }) b.Put(x, y + 1 + i, Buf.Pad(" " + Cut(evs[i].Title, w - 3), w - 1), OnCal, evs[i].Cal.Color, true);
             else
             {
-                b.Put(x + 1, y + 1 + i, "●", Dot(evs[i].Cal.Color));
-                b.Put(x + 3, y + 1 + i, Cut(evs[i].Title, w - 4));
+                Bullet(b, x + 1, y + 1 + i, evs[i]);
+                b.Put(x + 3, y + 1 + i, Cut(evs[i].Title, w - 4), evs[i].Declined ? Faint : Fg);
             }
         if (evs.Count > shown && lines > 1) b.Put(x + 3, y + lines, $"+{evs.Count - shown} more", Dim);
     }
@@ -93,45 +94,9 @@ sealed partial class App
         {
             var e = evs[i];
             b.Put(x + 1, y + 3 + i, e.AllDay ? "all day" : $"{Time(e.Start)} – {Time(e.End)}", Dim);
-            b.Put(x + 19, y + 3 + i, "●", Dot(e.Cal.Color));
-            b.Put(x + 21, y + 3 + i, Cut(e.Title, titleW));
+            Bullet(b, x + 19, y + 3 + i, e);
+            b.Put(x + 21, y + 3 + i, Cut(e.Title, titleW), e.Declined ? Faint : Fg);
             b.Put(x + 21 + titleW + 3, y + 3 + i, Cut(e.Where, w - 21 - titleW - 3), Dim);
         }
-    }
-
-    /// <summary>The accounts with their calendars, and the next events at the bottom.</summary>
-    void Sidebar(Buf b)
-    {
-        var upNext = events.Where(e => e.End > DateTime.Now).Take(3).ToList();
-        var listEnd = b.H - 3 - (upNext.Count > 0 ? upNext.Count + 3 : 0);
-        b.Put(2, 3, "CALENDARS", Faint, bold: true);
-        var y = 4;
-        foreach (var a in accounts)
-        {
-            if (y + 2 > listEnd) break;
-            b.Put(2, ++y, Cut(a.Email, 22), a.Error == null ? Dim : Org);
-            b.Put(0, y, "▌", a.Provider.Color);
-            foreach (var c in a.Cals)
-            {
-                if (++y > listEnd) break;
-                b.Put(0, y, "▌", a.Provider.Color);
-                b.Put(2, y, c.Shown ? "●" : "○", c.Shown ? Dot(c.Color) : Faint);
-                b.Put(4, y, Cut(c.Name, 20), c.Shown ? Fg : Faint);
-            }
-            y++;
-        }
-        if (accounts.Count == 0) b.Put(2, y + 1, "Press , to add one", Dim);
-        if (upNext.Count > 0)
-        {
-            y = b.H - 3 - upNext.Count - 1;
-            b.Put(2, y - 1, "UP NEXT", Faint, bold: true);
-            foreach (var e in upNext)
-            {
-                b.Put(2, ++y, e.Start.Date != DateTime.Today ? e.Start.ToString("ddd") : e.AllDay ? "today" : Time(e.Start), Dim);
-                b.Put(8, y, "●", Dot(e.Cal.Color));
-                b.Put(10, y, Cut(e.Title, 14));
-            }
-        }
-        b.VR(25, 2, b.H - 4);
     }
 }

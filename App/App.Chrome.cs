@@ -17,7 +17,7 @@ sealed partial class App
 
     // Footer order, the same on every screen: move around | act and switch view | app, back, quit
     static readonly (string Key, string Label) Sep = ("", "");
-    static readonly string[] FootDrop = ["b", "r", "t", "n p", "o", "g", "↓↑", "←→", "enter", "j", "x", "c"]; // hidden first when the window is narrow
+    static readonly string[] FootDrop = ["b", "r", "t", "n p", "o", "/", "g", "↓↑", "←→", "enter", "j", "y", "x", "c"]; // hidden first when the window is narrow
 
     void AskKey(ConsoleKeyInfo k, Ask a)
     {
@@ -56,9 +56,10 @@ sealed partial class App
         b.HR(0, 1, b.W);
         b.HR(0, b.H - 2, b.W);
         if (gotoText != null) GotoPrompt(b, gotoText);
+        else if (searchText != null) SearchPrompt(b, searchText);
         else if (ask is { } a) AskPrompt(b, a);
         else if (notice != "") b.Put(2, b.H - 1, Cut(notice, b.W - 4), Org);
-        else Keys(b, 2, FitFoot(foot, b.W));
+        else Keys(b, 2, FitFoot(sideIdx is { } at ? SidebarFoot(at) : foot, b.W));
     }
 
     void Header(Buf b, string title)
@@ -101,7 +102,7 @@ sealed partial class App
     {
         var several = a.Options.Length > 1;
         var pick = several ? $"‹ {a.Options[a.Pick].Label} ›" : a.Options[0].Label;
-        var keys = new List<(string Key, string Label)> { ("enter", a.Verb), ("esc", screen == Screen.Form ? "back" : "cancel") };
+        var keys = new List<(string Key, string Label)> { ("enter", a.Verb), ("esc", "back") };
         if (several && b.W >= 80) keys.Insert(0, ("←→", "change"));
         var text = Cut(a.Text, b.W - 4 - Buf.Cells(pick) - 3 - keys.Sum(o => o.Key.Length + o.Label.Length + 3));
         b.Put(2, b.H - 1, text, Org, bold: true);

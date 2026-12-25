@@ -38,7 +38,7 @@ sealed partial class App
         var f = form!;
         var arrows = IsChoice(f.Field) || f.Field is F.Date or F.Time ? "change" : "cursor";
         Chrome(b, f.Old == null ? "New event" : f.All ? "Edit all events" : "Edit event",
-            ("↓↑", "field"), ("←→", arrows), Sep, ("enter", "save"), Sep, ("esc", "cancel"));
+            ("↓↑", "field"), ("←→", arrows), Sep, ("enter", "save"), Sep, ("esc", "back"));
         var gap = b.H >= 26 ? 2 : 1;
         for (var i = 0; i < FieldNames.Length; i++) FieldRow(b, 3 + (gap - 1) + i * gap, f, (F)i);
         var (note, color) = FormNote(f);

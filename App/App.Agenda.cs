@@ -1,4 +1,5 @@
 using System.Text.RegularExpressions;
+using Spectre.Console;
 using static Calterm.Theme;
 
 namespace Calterm;
@@ -6,49 +7,62 @@ namespace Calterm;
 /// <summary>The agenda screen: a list of events, with the details of the selected one beside it.</summary>
 sealed partial class App
 {
+    const int AgendaDays = 60;
+
     List<Ev> agenda = new();
     int agendaIdx, agendaTop;
     Ev? Selected => agenda.ElementAtOrDefault(agendaIdx);
 
     void Agenda(Buf b)
     {
-        agenda = events.Where(e => e.End > sel && e.Start < sel.AddDays(60))
+        agenda = found ?? events.Where(e => e.End > sel && e.Start < sel.AddDays(AgendaDays))
             .OrderBy(AgendaDay).ThenByDescending(e => e.AllDay).ThenBy(e => e.Start).ToList();
-        if (focusId != null && agenda.FindIndex(e => e.Id == focusId) is >= 0 and var found) agendaIdx = found;
+        if (focus is { } on && agenda.FindIndex(e => e.Id == on.Id && e.Cal == on.Cal) is >= 0 and var at) agendaIdx = at;
         agendaIdx = Math.Clamp(agendaIdx, 0, Math.Max(0, agenda.Count - 1));
-        Chrome(b, "Agenda", AgendaFoot());
+        Chrome(b, !Searching ? "Agenda" : found == null ? "Search" : $"Search: {Cut(search!, 24)} ({found.Count})", AgendaFoot());
         const int top = 3;
-        if (agenda.Count == 0)
+        var left = SidebarOn(b.W, AgendaSidebarMin) ? SidebarW : 0;
+        if (left > 0) Sidebar(b);
+        if (Searching && agenda.Count == 0)
         {
-            b.Put(2, top, accounts.Count == 0 ? "No accounts yet. Press , and open Accounts to add one." : $"Nothing from {sel:ddd d MMM} for the next 60 days.", Dim);
+            b.Put(left + 2, top, found == null ? "Searching…" : $"Nothing found for “{Cut(search!, 30)}” from a year ago to a year from now.", Dim);
             return;
         }
-        var side = b.W >= 100;
-        var listW = side ? b.W * 58 / 100 : b.W;
-        AgendaList(b, top, listW, side);
+        if (agenda.Count == 0)
+        {
+            b.Put(left + 2, top, accounts.Count == 0 ? "No accounts yet. Press , and open Accounts to add one." : $"Nothing from {sel:ddd d MMM} for the next {AgendaDays} days.", Dim);
+            return;
+        }
+        var w = b.W - left;
+        var side = w >= AgendaSidebarMin - SidebarW;
+        var listW = side ? w * 58 / 100 : w;
+        AgendaList(b, left, top, listW, side);
         if (!side) return;
-        b.VR(listW, 2, b.H - 4);
-        Details(b, listW + 4, top, b.W - listW - 6, agenda[agendaIdx]);
+        b.VR(left + listW, 2, b.H - 4);
+        Details(b, left + listW + 4, top, w - listW - 6, agenda[agendaIdx]);
     }
 
     /// <summary>The day an event is listed under: one that began earlier comes first.</summary>
-    DateTime AgendaDay(Ev e) => e.Start < sel ? sel : e.Start.Date;
+    DateTime AgendaDay(Ev e) => e.Start < sel && !Searching ? sel : e.Start.Date;
 
     /// <summary>Only what concerns the selected event; the keys of the other views work here too.</summary>
     (string, string)[] AgendaFoot()
     {
-        var foot = new List<(string, string)> { ("↓↑", "move"), ("←→", "day"), Sep };
+        var foot = new List<(string, string)> { ("↓↑", "move") };
+        if (!Searching) foot.Add(("←→", "day"));
+        foot.AddRange([("/", "search"), Sep]);
         var on = Selected;
         var editable = on != null && WhyLocked(on) == null;
         if (editable && on!.Mine) foot.Add(("enter", "edit"));
         foot.Add(("c", "new"));
         if (editable) foot.Add(("x", on!.Mine ? "delete" : "remove"));
+        if (editable && on!.Reply != null) foot.Add(("y", "reply"));
         if (on is { Call: not "" }) foot.Add(("j", "join"));
         if (on is { Link: not "" }) foot.Add(("o", "browser"));
         return [.. foot, Sep, ("esc", "back"), ("q", "quit")];
     }
 
-    void AgendaList(Buf b, int top, int w, bool side)
+    void AgendaList(Buf b, int x, int top, int w, bool side)
     {
         // lay out rows: a heading per day, then its events
         var rows = new List<(DateTime? Day, int Ev)>();
@@ -77,19 +91,19 @@ sealed partial class App
             if (rows[r].Day is { } day)
             {
                 var name = day == today ? "Today" : day == today.AddDays(1) ? "Tomorrow" : day.ToString("dddd");
-                b.Put(2, y, name, day == today ? Acc : Fg, bold: true);
-                b.Put(3 + name.Length, y, day.ToString("d MMM"), Dim);
+                b.Put(x + 2, y, name, day == today ? Acc : Fg, bold: true);
+                b.Put(x + 3 + name.Length, y, day.ToString(day.Year == today.Year ? "d MMM" : "d MMM yyyy"), Dim);
             }
             else if (rows[r].Ev >= 0)
             {
                 var e = agenda[rows[r].Ev];
                 var past = e.End < DateTime.Now;
                 var on = rows[r].Ev == agendaIdx;
-                if (on) b.Fill(1, y, w - 3, 1, Sel);
-                b.Put(4, y, e.AllDay ? "all day" : Time(e.Start), past ? Faint : Dim);
-                b.Put(14, y, "●", Dot(e.Cal.Color));
-                b.Put(16, y, Cut(e.Title, side ? w - 20 : w - 36), past ? Faint : Fg, bold: on);
-                if (!side) b.Put(w - 18, y, Cut(e.Cal.Name, 14), past ? Faint : Dim); // otherwise the details name it
+                if (on) b.Fill(x + 1, y, w - 3, 1, Sel);
+                b.Put(x + 4, y, e.AllDay ? "all day" : Time(e.Start), past ? Faint : Dim);
+                Bullet(b, x + 14, y, e);
+                b.Put(x + 16, y, Cut(e.Title, side ? w - 20 : w - 36), past || e.Declined ? Faint : Fg, bold: on);
+                if (!side) b.Put(x + w - 18, y, Cut(e.Cal.Name, 14), past ? Faint : Dim); // otherwise the details name it
             }
         }
     }
@@ -102,18 +116,23 @@ sealed partial class App
         if (until > TimeSpan.Zero && until < TimeSpan.FromHours(24) && !ev.AllDay)
             b.Put(x, y++, until.TotalMinutes < 60 ? $"starts in {(int)until.TotalMinutes} min" : $"starts in {(int)until.TotalHours} h", Org);
         y++;
-        foreach (var (label, text) in new[] { ("Calendar", ev.Cal.Name), ("Account", AccountOf(ev.Cal)?.Email ?? ""), ("Where", ev.Where) })
+        foreach (var (label, text) in new[] { ("Calendar", ev.Cal.Name), ("Account", AccountOf(ev.Cal)?.Email ?? ""), ("Where", ev.Where), ("From", ev.Reply != null ? ev.Organizer : "") })
         {
             if (text == "") continue;
             b.Put(x, y, label, Faint);
             b.Put(x + 11, y++, Cut(text, w - 11));
+        }
+        if (ev.Reply is { } mine)
+        {
+            b.Put(x, y, "Your reply", Faint);
+            b.Put(x + 11, y++, mine != "" ? mine : ev.Cal.Writable ? "not yet, press y" : "not yet", ReplyColor(mine == "" ? "maybe" : mine));
         }
         foreach (var g in ev.Guests.Take(5))
         {
             if (g == ev.Guests[0]) b.Put(x, y, "Guests", Faint);
             var reply = g.Reply == "" ? "no reply" : g.Reply;
             b.Put(x + 11, y, Cut(g.Email, w - 11 - 10));
-            b.Put(x + w - reply.Length, y++, reply, g.Reply switch { "yes" => Grn, "no" => Red, "maybe" => Org, _ => Faint });
+            b.Put(x + w - reply.Length, y++, reply, ReplyColor(g.Reply));
         }
         if (ev.Guests.Count > 5) b.Put(x + 11, y++, $"+{ev.Guests.Count - 5} more", Dim);
         if (ev.Notes != "")
@@ -130,6 +149,8 @@ sealed partial class App
             b.Put(x, y + 2, Cut(Regex.Replace(link, "^https?://", ""), w), Acc);
         }
     }
+
+    static Color ReplyColor(string reply) => reply switch { "yes" => Grn, "no" => Red, "maybe" => Org, _ => Faint };
 
     static IEnumerable<string> Wrap(string text, int width)
     {

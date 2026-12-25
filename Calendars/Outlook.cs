@@ -51,7 +51,7 @@ sealed class Outlook : Provider
             // Microsoft's answer when the sign-in is fine but there is no mailbox, as with a work account without a license for one
             throw new InvalidOperationException("This account doesn't seem to have an Outlook calendar. A work or school account needs a Microsoft 365 license that includes Outlook, and a new mailbox can take a few hours to be ready.", e);
         }
-        return json.GetProperty("value").EnumerateArray().Select(i => new Cal
+        return json.GetProperty("value").EnumerateArray().OrderByDescending(i => Rest.True(i, "isDefaultCalendar")).Select(i => new Cal
         {
             Id = Rest.Str(i, "id"), Name = Rest.Str(i, "name"), Hex = Rest.Str(i, "hexColor"), Writable = Rest.True(i, "canEdit"),
         }).ToList();
@@ -74,7 +74,7 @@ sealed class Outlook : Provider
     public override async Task<Ev?> Event(string token, Cal cal, string id)
         => await Rest.Find(EventUrl(id), token, InUtc) is { } json ? Read(json, cal) : null;
 
-    static Ev Read(JsonElement i, Cal cal)
+    public static Ev Read(JsonElement i, Cal cal)
     {
         var allDay = Rest.True(i, "isAllDay");
         // ponytail: all-day events are taken at their UTC date; can be off by a day for
@@ -87,8 +87,11 @@ sealed class Outlook : Provider
             SeriesId = Rest.Str(i, "type") == "seriesMaster" ? Rest.Str(i, "id") : Rest.Str(i, "seriesMasterId"),
             Call = Rest.Str(i, "onlineMeeting", "joinUrl"),
             Mine = Rest.True(i, "isOrganizer"),
-            Guests = Rest.Items(i, "attendees").Where(g => Status(g) != "organizer" && Rest.Str(g, "type") != "resource")
-                .Select(g => new Guest(Address(g), Reply(Status(g)))).ToList(),
+            Organizer = Rest.True(i, "isOrganizer") ? "" : Rest.Str(i, "organizer", "emailAddress", "address"),
+            Reply = Rest.True(i, "isOrganizer") || !Rest.Items(i, "attendees").Any() ? null : Answer(Rest.Str(i, "responseStatus", "response")),
+            Guests = Rest.Items(i, "attendees").Where(g => Status(g) != "organizer" && Rest.Str(g, "type") != "resource"
+                    && !Address(g).Equals(Rest.Str(i, "organizer", "emailAddress", "address"), StringComparison.OrdinalIgnoreCase)) // Google lists the organizer too
+                .Select(g => new Guest(Address(g), Answer(Status(g)))).ToList(),
         };
     }
 
@@ -97,7 +100,7 @@ sealed class Outlook : Provider
 
     static string Address(JsonElement guest) => Rest.Str(guest, "emailAddress", "address");
     static string Status(JsonElement guest) => Rest.Str(guest, "status", "response");
-    static string Reply(string status) => status switch { "accepted" => "yes", "declined" => "no", "tentativelyAccepted" => "maybe", _ => "" };
+    static string Answer(string status) => status switch { "accepted" => "yes", "declined" => "no", "tentativelyAccepted" => "maybe", _ => "" };
 
     // ---- writing ----
 
@@ -169,4 +172,14 @@ sealed class Outlook : Provider
     }
 
     public override Task Delete(string token, Ev ev, bool all, bool notify) => Rest.Delete(EventUrl(all ? ev.SeriesId : ev.Id), token);
+
+    /// <summary>Outlook takes a declined event off the calendar.</summary>
+    public override async Task Reply(string token, Ev ev, string reply, bool all)
+    {
+        var url = EventUrl(all ? ev.SeriesId : ev.Id);
+        var now = await Rest.Get(url + "?$select=responseRequested", token);
+        var action = reply switch { "yes" => "accept", "no" => "decline", _ => "tentativelyAccept" };
+        // Outlook refuses to send an answer that the organizer didn't ask for
+        await Rest.Send(HttpMethod.Post, $"{url}/{action}", token, new() { ["sendResponse"] = Rest.True(now, "responseRequested") });
+    }
 }

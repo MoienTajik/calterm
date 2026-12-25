@@ -25,6 +25,13 @@ sealed partial class App
         Check(c["general.time_format"] == "24h", "config default");
         c.Save(path);
         Check(Config.Load(path)["general.week_start"] == "sunday", "config round trip");
+        File.WriteAllText(path, "theme = \"dark\"\n[general]\nmonth_start_day = 31\n");
+        c = Config.Load(path); c.Save(path);
+        Check(Config.Load(path)["general.theme"] == "dark", "a setting above the first section");
+        File.WriteAllText(path, "[general] # mine\ntime_format = \"12h\" # my clock\nsync_minutes = 9 # often\ntheme = 'dark'\n[google]\nclient_id = \"a#b\"\n");
+        var noted = Config.Load(path);
+        Check(noted["general.time_format"] == "12h" && noted.Int("general.sync_minutes", 0) == 9 && noted["general.theme"] == "dark" && noted["google.client_id"] == "a#b", "comments after settings");
+        cfg = c; sel = new DateTime(2027, 2, 10); Month(new Buf(120, 37)); // February has no 31st
         File.Delete(path);
 
         // every view draws at several sizes without throwing
@@ -72,6 +79,7 @@ sealed partial class App
             Secrets.Delete("selftest"); Check(Secrets.Get("selftest") == null, "deleted sign-in");
         }
         EventSelftest(Check, d);
+        SyncSelftest(Check, d);
         Check(Buf.Cells("🏐 Volleyball") == 13, "emoji is two cells");
         Check(Buf.Cells("👩🏻‍⚕️ Therapy") == 10, "joined emoji is two cells");
         Check(Buf.Cells(Buf.Cut("🍽️ Date Night ♥️✨", 8)) <= 8, "cut respects cell width");
@@ -84,6 +92,132 @@ sealed partial class App
         Console.WriteLine("selftest ok" + (Build.GoogleClientId != "" && Build.GoogleClientSecret != "" ? ", built-in Google client" : "")
             + (Build.OutlookClientId != "" ? ", built-in Outlook client" : ""));
         return 0;
+    }
+
+    /// <summary>Calendars that answer whatever a check needs.</summary>
+    sealed class FakeCalendars(Func<Account, List<Cal>> cals, Func<Cal, Task<List<Ev>>> load) : ICalendars
+    {
+        public Task<List<Cal>> Calendars(Account a) => Task.FromResult(cals(a));
+        public IAsyncEnumerable<Ev> Events(Account a, IEnumerable<Cal> c, DateTime from, DateTime to) => LiveCalendars.OneByOne(c, load);
+        public Task<Ev?> Event(Account a, Cal cal, string id) => throw new NotSupportedException();
+        public Task<string> Create(Account a, Draft d, bool notify) => throw new NotSupportedException();
+        public Task Update(Account a, Ev old, Draft d, bool all, bool notify) => throw new NotSupportedException();
+        public Task Delete(Account a, Ev ev, bool all, bool notify) => throw new NotSupportedException();
+        public Task Reply(Account a, Ev ev, string reply, bool all) => throw new NotSupportedException();
+    }
+
+    void SyncSelftest(Action<bool, string> check, DateTime d)
+    {
+        var (accountsBefore, eventsBefore) = (accounts, events);
+        Cal C(string id, string name = "") => new() { Id = id, Name = name == "" ? id : name, Writable = true };
+        Ev In(Cal c, double hour = 9, double hours = 1) => new(c.Id, d.AddHours(hour), d.AddHours(hour + hours), false, c, "", "", "");
+        var a = new Account { ProviderId = "google", Email = "me@b.co", Cals = [C("a"), C("b"), C("c")] };
+        var kept = a.Cals[0];
+        accounts = [a]; events = [];
+        string Synced(Func<Account, List<Cal>> cals, Func<Cal, Task<List<Ev>>> load)
+        {
+            calendars = new FakeCalendars(cals, load);
+            Sync(force: true);
+            Action? apply = null;
+            check(SpinWait.SpinUntil(() => ready.TryDequeue(out apply), 5000), "sync finishes");
+            apply!();
+            return string.Join(" ", events.Select(e => e.Title).Order());
+        }
+        Task<List<Ev>> One(Cal c) => Task.FromResult<List<Ev>>([In(c)]);
+        check(Synced(x => x.Cals, One) == "a b c" && a.Error == null, "sync");
+        check(Synced(x => x.Cals, _ => throw new HttpRequestException("offline")) == "a b c" && a.Error == "offline", "a failed sync keeps the events");
+        events = [];
+        check(Synced(x => x.Cals, c => c.Id == "b" ? throw new HttpRequestException("404", null, System.Net.HttpStatusCode.NotFound) : One(c)) == "a c" && a.Error == "b: 404", "one bad calendar doesn't stop the others");
+        check(Synced(_ => [C("a", "Renamed"), C("n")], One) == "a n" && a.Error == null, "calendars added and removed");
+        check(a.Cals[0] == kept && kept.Name == "Renamed" && a.Cals[1] is { Hex: not "", Writable: true }, "known calendars stay the same object");
+        foreach (var c in a.Cals) c.Writable = false;
+        Synced(_ => [C("a"), C("n")], One);
+        check(!a.CanEdit, "a view-only sign-in stays view-only");
+
+        // a long sidebar scrolls to the selected calendar
+        a.Cals = Enumerable.Range(1, 60).Select(n => C($"cal {n}")).ToList();
+        sel = d; cfg = new Config(); cfg.Put("general.sidebar", "false");
+        Action<Buf>[] views = [Month, v => Week(v, WeekDays(sel)), v => Week(v, [sel]), Agenda];
+        for (var n = 0; n < 60; n++)
+        {
+            sideIdx = n;
+            var m = new Buf(120, 24); views[n % 4](m);
+            check(Enumerable.Range(0, m.H).Any(y => m.Row(y).Contains($"● cal {n + 1} ")), $"sidebar shows calendar {n + 1}");
+        }
+        sideIdx = null; cfg = new Config(); a.Cals = [kept];
+        // the sidebar never costs a day of the week or the event details
+        events = [In(kept)];
+        for (var w = 60; w < 220; w++)
+        {
+            string Text(Action<Buf> view) { var m = new Buf(w, 24); view(m); return string.Join("\n", Enumerable.Range(0, m.H).Select(m.Row)); }
+            var week = Text(v => Week(v, WeekDays(sel)));
+            check(w < 78 || WeekDays(sel).All(day => week.Contains(day.ToString("ddd d"))), $"all days at {w}");
+            check(Text(Agenda).Contains("Calendar ") == w >= 90, $"event details at {w}");
+            check(week.Contains("CALENDARS") == w >= 104 && Text(Agenda).Contains("CALENDARS") == w >= 116, $"sidebar at {w}");
+        }
+
+        // everything a view shows around the selected day must be loaded
+        for (var day = d; day < d.AddYears(1); day = day.AddDays(1))
+        {
+            sel = day; Sync(force: true);
+            for (var near = day.AddMonths(-3); near < day.AddMonths(5); near = near.AddDays(1))
+            {
+                sel = near;
+                check(NeedsSync() || rangeFrom <= near.AddDays(-28) && rangeTo >= near.AddDays(AgendaDays), $"range around {near:d}");
+            }
+            sel = day; check(!NeedsSync(), $"a sync covers its own day {day:d}");
+        }
+        syncs++; ready.Clear(); syncing = false; sel = d;
+
+        string Lanes(params (int From, int To)[] rows) => string.Join("|", Overlaps(rows.Select(r => new Block(In(kept), r.From, r.To))).Select(g => string.Join(",", g.Select(k => k.Lane))));
+        check(Lanes((0, 2), (0, 2), (1, 2), (2, 3)) == "0,1,2|0" && Lanes((0, 4), (0, 1), (1, 2)) == "0,1,1" && Lanes() == "", "events side by side");
+        events = [In(C("AAA"), 13, 2), In(C("BBB"), 13, 2), In(C("CCC"), 14)];
+        cfg = new Config(); hourTop = 7;
+        var b = new Buf(120, 40); Week(b, [sel]);
+        var text = string.Join("\n", Enumerable.Range(0, b.H).Select(b.Row));
+        check(text.Contains("AAA") && text.Contains("BBB") && text.Contains("CCC"), "overlapping events all show");
+        b = new Buf(80, 40); Week(b, WeekDays(sel));
+        check(Enumerable.Range(0, b.H).Any(y => b.Row(y).Contains("+2")), "events without room are counted");
+
+        Ev Read(string call) => Google.Read(JsonDocument.Parse($$"""{"id":"x","start":{"date":"2026-12-23"},"end":{"date":"2026-12-24"}{{call}}}""").RootElement, kept);
+        const string zoom = ""","conferenceData":{"entryPoints":[{"entryPointType":"phone","uri":"tel:1"},{"entryPointType":"video","uri":"https://zoom.us/j/1"}]}""";
+        check(Read(zoom).Call == "https://zoom.us/j/1" && Read(zoom + ""","hangoutLink":"https://meet.google.com/x" """).Call == "https://meet.google.com/x" && Read("").Call == "", "video call link");
+
+        // invitations
+        var invite = """,'organizer':{'email':'boss@b.co'},'attendees':[{'email':'boss@b.co','responseStatus':'accepted'},{'email':'me@b.co','self':true,'responseStatus':'needsAction'}]""".Replace((char)39, '"');
+        check(Read(invite) is { Reply: "", Mine: false, Organizer: "boss@b.co" } && Read(invite.Replace("needsAction", "declined")).Declined && Read("").Reply == null, "own reply on Google");
+        check(Read(invite.Replace("\"organizer\":{", "\"organizer\":{\"self\":true,")).Reply == null, "no reply to an own event");
+        check(Read(invite.Replace("\"boss@b.co\"},", "\"x@group.calendar.google.com\",\"displayName\":\"Team\"},")).Organizer == "Team" && Read("").Organizer == "", "who an invitation is from");
+        var guests = JsonDocument.Parse("{" + invite[1..] + "}").RootElement;
+        check(Google.ReplyBody(guests, "maybe").ToJsonString() == """{"attendees":[{"email":"boss@b.co","responseStatus":"accepted"},{"email":"me@b.co","self":true,"responseStatus":"tentative"}]}""", "a reply leaves the other guests alone");
+        Ev Graph(string response, string organizer) => Outlook.Read(JsonDocument.Parse($$$"""{"id":"x","isOrganizer":{{{organizer}}},"organizer":{"emailAddress":{"address":"boss@b.co"}},"start":{"dateTime":"2026-12-23T09:00:00"},"end":{"dateTime":"2026-12-23T10:00:00"},"responseStatus":{"response":"{{{response}}}"},"attendees":[{"emailAddress":{"address":"Boss@b.co"}},{"emailAddress":{"address":"me@b.co"}}]}""").RootElement, kept);
+        check(Graph("notResponded", "false").Guests is [{ Email: "me@b.co" }], "the organizer is no guest on Outlook");
+        check(Graph("notResponded", "false") is { Reply: "", Organizer: "boss@b.co" } && Graph("tentativelyAccepted", "false").Reply == "maybe" && Graph("organizer", "true") is { Reply: null, Organizer: "" }, "own reply on Outlook");
+
+        // search
+        var lunch = In(kept) with { Title = "Team lunch", Where = "Taberna", Guests = [new("sam@b.co", "")] };
+        check(Matches(lunch, "LUNCH taberna") && Matches(lunch, "sam@") && !Matches(lunch, "lunch paris"), "search words");
+        foreach (var old in new[] { false, true })
+        {
+            calendars = new FakeCalendars(x => x.Cals, c => Task.FromResult<List<Ev>>(
+                [lunch with { Start = DateTime.Today.AddDays(-9), End = DateTime.Today.AddDays(-9) }, lunch with { Id = "next", Start = DateTime.Today.AddDays(9), End = DateTime.Today.AddDays(10) }, In(c)]));
+            a.Cals = [kept]; screen = calScreen = Screen.Week;
+            Search("lunch");
+            if (old) EndSearch(); // left before the answer came
+            Action? apply = null;
+            check(SpinWait.SpinUntil(() => ready.TryDequeue(out apply), 5000), "search finishes");
+            apply!();
+            if (old) { check(found == null, "a search that was left shows nothing"); continue; }
+            foreach (var (w, h) in new[] { (60, 16), (120, 37) }) Agenda(new Buf(w, h));
+            check(found?.Count == 2 && Selected?.Id == "next" && searchFrom == Screen.Week, "search starts at what comes next");
+        }
+        EndSearch();
+        // the same event in two accounts
+        sel = d; events = [In(C("mine")) with { Id = "same" }, In(kept) with { Id = "same" }]; focus = ("same", kept);
+        Agenda(new Buf(120, 37));
+        check(Selected?.Cal == kept, "stays on the copy that was changed");
+        focus = null; screen = calScreen = Screen.Month;
+        (accounts, events) = (accountsBefore, eventsBefore);
     }
 
     void EventSelftest(Action<bool, string> check, DateTime d)

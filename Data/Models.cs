@@ -8,6 +8,9 @@ record Ev(string Title, DateTime Start, DateTime End, bool AllDay, Cal Cal, stri
     public string Id = "", SeriesId = ""; // SeriesId is empty for events that don't repeat
     public string Call = "";              // meeting link; Link is the event's own page
     public bool Mine = true;              // false when someone else is the organizer
+    public string Organizer = "";         // who it is from; empty for the user's own events
+    public string? Reply;                 // the user's own answer to an invitation: yes, no, maybe or "" for none yet; null when not invited
+    public bool Declined => Reply == "no";
     public List<Guest> Guests = new();    // everyone invited except the user
 }
 
