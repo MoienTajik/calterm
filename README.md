@@ -22,7 +22,7 @@ On Windows, in PowerShell:
 irm https://moien.dev/calterm/install.ps1 | iex
 ```
 
-calterm tells you when there is a new version. To install it, run `calterm update`. Versions up to 0.0.7 can't do that yet: run the install command again once.
+calterm tells you when there is a new version. To install it, run `calterm update`.
 
 To uninstall, first remove each account with `calterm account remove you@example.com`, so that your sign-ins are deleted too. Then delete `~/.local/bin/calterm`, or `%LOCALAPPDATA%\Programs\calterm` on Windows, and your settings in `~/.config/calterm`.
 
