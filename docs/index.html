@@ -9,75 +9,51 @@
 <meta property="og:url" content="https://moien.dev/calterm/">
 <meta property="og:title" content="calterm: your calendar in the terminal">
 <meta property="og:description" content="See and manage your Google and Outlook calendars from the terminal on macOS, Linux and Windows.">
-<meta property="og:image" content="https://moien.dev/calterm/calterm.png">
-<meta property="og:image:width" content="2010">
-<meta property="og:image:height" content="1320">
-<meta property="og:image:alt" content="calterm showing a month of events in a terminal window">
+<meta property="og:image" content="https://moien.dev/calterm/share.png">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:image:alt" content="Your calendar, in the terminal: calterm showing a week of events">
 <meta name="twitter:card" content="summary_large_image">
 <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'><rect width='32' height='32' rx='7' fill='%230f1117'/><rect x='6' y='7' width='20' height='5' fill='%236cb6ff'/><path d='M6 15h5v5H6zM13.5 15h5v5h-5zM6 22h5v4H6z' fill='%23d5dbe3'/><path d='M21 15h5v5h-5z' fill='%23f2a65a'/></svg>">
-<style>
-:root{color-scheme:dark;--bg:#0f1117;--ink:#d5dbe3;--dim:#9aa4b2;--line:#2b3240;--blue:#6cb6ff}
-*{box-sizing:border-box;min-width:0}
-body{margin:0;background:var(--bg);color:var(--ink);font:17px/1.6 system-ui,-apple-system,"Segoe UI",sans-serif}
-header,main,footer{max-width:1120px;margin:auto;padding-inline:max(5vw,16px)}
-header,footer{display:flex;flex-wrap:wrap;gap:4px 24px;align-items:center;padding-block:16px}
-header a:first-child{margin-right:auto;font:700 19px ui-monospace,Menlo,monospace;color:var(--blue);text-decoration:none}
-header a,footer a{padding-block:8px}
-footer{border-top:1px solid var(--line);margin-top:64px;color:var(--dim);font-size:15px}
-a{color:var(--blue);text-underline-offset:3px}a:focus-visible{outline:2px solid var(--blue);outline-offset:3px}
-h1{font-size:clamp(34px,5.5vw,52px);line-height:1.08;letter-spacing:-.02em;color:#fff;margin:40px 0 16px;text-wrap:balance}
-h2{font-size:24px;line-height:1.25;color:#fff;margin:0 0 12px}
-p,li{max-width:66ch}img{display:block;width:100%;height:auto;border-radius:14px;margin-block:40px 56px}
-.lede{font-size:20px;color:var(--dim)}
-.cols{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,400px),1fr));gap:48px 64px}
-pre{overflow-x:auto;background:#1a2130;border-radius:8px;padding:16px;font-size:14px;line-height:1.7}code{font-family:ui-monospace,Menlo,monospace;overflow-wrap:anywhere}
-ul{padding-left:20px}.doc h2{margin-top:40px}
-</style>
+<link rel="stylesheet" href="style.css">
 </head>
 <body>
-<header><a href="./">calterm</a><a href="https://github.com/MoienTajik/calterm">GitHub</a><a href="privacy.html">Privacy policy</a></header>
+<header><a href="./">calterm</a><a href="https://github.com/MoienTajik/calterm">GitHub</a><a href="privacy.html">Privacy</a></header>
 <main>
-<h1>Your Google and Outlook calendars, in the terminal</h1>
-<p class="lede">calterm is a free app for macOS, Linux and Windows. See your month, week, day or agenda, and add, change or delete events without leaving the keyboard.</p>
-<p>Install it on macOS or Linux:</p>
-<pre><code>curl -fsSL https://moien.dev/calterm/install.sh | sh</code></pre>
-<p>Or on Windows, in PowerShell:</p>
-<pre><code>irm https://moien.dev/calterm/install.ps1 | iex</code></pre>
-<a href="https://github.com/MoienTajik/calterm#install">More about installing</a>
-<img src="calterm.png" width="2010" height="1320" alt="calterm showing a month of events from several calendars in a terminal window">
-<div class="cols">
-<section>
-<h2>What it does</h2>
-<ul>
-<li>Shows the calendars of all your accounts together, and lets you hide the ones you don't need.</li>
-<li>Creates, edits and deletes events, with guests, video calls and repeats.</li>
-<li>Answers invitations with yes, maybe or no, and searches your events.</li>
-<li>Joins a video call or opens an event in the browser with one key.</li>
-<li>Offers commands with JSON output, for scripts and AI agents.</li>
-</ul>
-</section>
-<section>
-<h2>Try it without an account</h2>
-<p>The demo opens the full app with sample data. When you're ready, connect your own calendar.</p>
-<pre><code>calterm --demo
-calterm account add google</code></pre>
-</section>
-<section>
-<h2>How it uses your Google data</h2>
-<p>When you connect a Google account, calterm asks for permission to use:</p>
-<ul>
-<li><strong>your email address</strong>, to label the account</li>
-<li><strong>your list of calendars</strong>, so you can choose which to show</li>
-<li><strong>your events</strong>, to show them, and to create, change or delete them when you ask</li>
-</ul>
-</section>
+<div class="hero">
+<h1>Your calendar, in the terminal</h1>
+<p>Google and Outlook together, without leaving the keyboard. Free and open source.</p>
+<div class="install">
+<div class="os"><button type="button" aria-pressed="true" data-command="curl -fsSL https://moien.dev/calterm/install.sh | sh">macOS and Linux</button><button type="button" aria-pressed="false" data-command="irm https://moien.dev/calterm/install.ps1 | iex">Windows</button></div>
+<div class="command"><code>curl -fsSL https://moien.dev/calterm/install.sh | sh</code><button type="button">Copy</button></div>
+<noscript><p>On Windows, in PowerShell: <code>irm https://moien.dev/calterm/install.ps1 | iex</code></p></noscript>
+</div>
+</div>
+<picture class="shot"><source media="(max-width:640px)" srcset="week-small.webp" width="1218" height="1184"><img src="week.webp" width="1912" height="1184" alt="calterm showing a week of sample events"></picture>
+<p class="big">Type “fri” and it knows the day. Press y to answer an invitation, j to join the call. Or run <code>calterm --demo</code> and look around first.</p>
+<div class="data">
 <section>
 <h2>Your data stays with you</h2>
 <p>calterm has no server. It talks directly from your computer to Google or Microsoft, and its developer never receives your calendar data or your sign-in. The <a href="privacy.html">privacy policy</a> has the details.</p>
-<p>calterm is open source under the <a href="https://github.com/MoienTajik/calterm/blob/main/LICENSE">MIT license</a>, and its code is <a href="https://github.com/MoienTajik/calterm">on GitHub</a>. Outlook works with personal, work and school accounts. For a work or school account, your administrator may have to approve calterm first.</p>
+</section>
+<section>
+<h2>What it asks for</h2>
+<p>When you connect a Google account, calterm asks for your email address, to label the account; your list of calendars, so you can choose which to show; and your events, to show them, and to create, change or delete them when you ask.</p>
+<p>Outlook works with personal, work and school accounts. For a work or school account, your administrator may have to approve calterm first.</p>
 </section>
 </div>
 </main>
-<footer><span>calterm is made by <a href="https://moien.dev">Moien Tajik</a></span><a href="privacy.html">Privacy policy</a><a href="https://github.com/MoienTajik/calterm/issues">Questions and issues</a></footer>
+<footer><span>Made by <a href="https://moien.dev">Moien Tajik</a></span><a href="https://github.com/MoienTajik/calterm/issues">Questions and issues</a></footer>
+<script>
+const systems = document.querySelectorAll('.os button'), command = document.querySelector('.command code'), copy = document.querySelector('.command button');
+function pick(system) {
+  systems.forEach(s => s.setAttribute('aria-pressed', s === system));
+  command.textContent = system.dataset.command;
+  copy.textContent = 'Copy';
+}
+systems.forEach(s => s.onclick = () => pick(s));
+copy.onclick = () => navigator.clipboard.writeText(command.textContent).then(() => copy.textContent = 'Copied');
+if (navigator.userAgent.includes('Windows')) pick(systems[1]);
+</script>
 </body>
 </html>
