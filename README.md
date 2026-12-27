@@ -1,5 +1,5 @@
 <p align="center">
-  <img src="docs/calterm.png" alt="calterm showing a month of events in the terminal" width="900">
+  <img src="docs/demo.gif" alt="calterm in a terminal: opening the month and week, adding an event and answering an invitation" width="900">
 </p>
 
 # calterm
