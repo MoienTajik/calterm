@@ -25,6 +25,35 @@ sudo mkdir -p /usr/local/bin
 sudo ln -sf "$PWD/dist/calterm" /usr/local/bin/calterm
 ```
 
+## Use your own Google or Microsoft client
+
+Calendar services know an app by its client ID. Releases have one built in. A build from source doesn't, so it needs your own before you can connect an account. You can also use your own with a release. You set it up once, and it's free.
+
+### Google
+
+1. In the [Google Cloud console](https://console.cloud.google.com), create a project and enable the **Google Calendar API**.
+2. Set up the OAuth consent screen and add your own email as a test user.
+3. Create an OAuth client of type **Desktop app**.
+4. Copy its ID and secret into `~/.config/calterm/config.toml`:
+
+   ```toml
+   [google]
+   client_id = "..."
+   client_secret = "..."
+   ```
+
+### Microsoft
+
+1. In the [Azure portal](https://portal.azure.com/#view/Microsoft_AAD_RegisteredApps/ApplicationsListBlade), register an app for **Any Entra ID Tenant + Personal Microsoft accounts**.
+2. Add the redirect URI `http://localhost` for the platform **Public client/native**.
+3. Under **API permissions**, add the delegated Microsoft Graph permissions `Calendars.ReadWrite` and `offline_access`. `User.Read` is already there.
+4. Copy the application (client) ID into `~/.config/calterm/config.toml`. There is no secret:
+
+   ```toml
+   [outlook]
+   client_id = "..."
+   ```
+
 ## Check a change
 
 ```bash

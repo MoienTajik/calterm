@@ -45,35 +45,6 @@ With a work or school Microsoft account, your administrator may have to approve 
 
 Run it again to add another account. Your sign-in is kept in the macOS Keychain, in an encrypted file on Windows, and in a file that only you can read on Linux.
 
-### Use your own Google client
-
-Builds from source need a Google client of your own. With a release it's optional. You set it up once, and it's free:
-
-1. In the [Google Cloud console](https://console.cloud.google.com), create a project and enable the **Google Calendar API**.
-2. Set up the OAuth consent screen and add your own email as a test user.
-3. Create an OAuth client of type **Desktop app**.
-4. Copy its ID and secret into `~/.config/calterm/config.toml`:
-
-   ```toml
-   [google]
-   client_id = "..."
-   client_secret = "..."
-   ```
-
-### Use your own Microsoft client
-
-Builds from source need this for Outlook. With a release it's optional:
-
-1. In the [Azure portal](https://portal.azure.com/#view/Microsoft_AAD_RegisteredApps/ApplicationsListBlade), register an app for **Any Entra ID Tenant + Personal Microsoft accounts**.
-2. Add the redirect URI `http://localhost` for the platform **Public client/native**.
-3. Under **API permissions**, add the delegated Microsoft Graph permissions `Calendars.ReadWrite` and `offline_access`. `User.Read` is already there.
-4. Copy the application (client) ID into `~/.config/calterm/config.toml`. There is no secret:
-
-   ```toml
-   [outlook]
-   client_id = "..."
-   ```
-
 ## Use it
 
 Start it with `calterm`. The bottom line always shows the keys that work where you are.
@@ -140,4 +111,4 @@ calterm event reply ID yes
 
 calterm has no server: your calendar data stays between your computer and Google or Microsoft. See the [privacy policy](https://moien.dev/calterm/privacy.html).
 
-Want to work on calterm itself? See [DEVELOPMENT.md](DEVELOPMENT.md). calterm is open source under the [MIT license](LICENSE), and its downloads contain [other open source software](THIRD-PARTY-NOTICES.txt).
+Want to work on calterm itself, or sign in through [your own Google or Microsoft client](DEVELOPMENT.md#use-your-own-google-or-microsoft-client)? See [DEVELOPMENT.md](DEVELOPMENT.md). calterm is open source under the [MIT license](LICENSE), and its downloads contain [other open source software](THIRD-PARTY-NOTICES.txt).
